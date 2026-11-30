@@ -12,8 +12,9 @@ from typing import Any
 
 from common.config import Settings, get_settings, project_root
 from common.db import connect
+from pii_workload.runtime.evidence_metrics import summarize_stages
 
-EVIDENCE_SCHEMA_VERSION = "1.0.0"
+EVIDENCE_SCHEMA_VERSION = "2.0.0"
 
 
 def canonical_json(value: Any) -> str:
@@ -42,22 +43,14 @@ def _git_sha(root: Path) -> str:
 
 
 def _scalar(cur: Any, sql: str, params: tuple[Any, ...] = ()) -> Any:
-    try:
-        cur.execute(sql, params)
-        row = cur.fetchone()
-        return row[0] if row else None
-    except Exception:
-        cur.connection.rollback()
-        return None
+    cur.execute(sql, params)
+    row = cur.fetchone()
+    return row[0] if row else None
 
 
 def _rows(cur: Any, sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
-    try:
-        cur.execute(sql, params)
-        return list(cur.fetchall())
-    except Exception:
-        cur.connection.rollback()
-        return []
+    cur.execute(sql, params)
+    return list(cur.fetchall())
 
 
 def _directory_profile(path: Path) -> dict[str, Any]:
@@ -85,17 +78,14 @@ def _unstructured_profile(path: Path) -> dict[str, Any]:
 
 def _policy_profile(root: Path) -> dict[str, Any]:
     strategy = root / "ml" / "PII_STRATEGY.md"
-    strategy_text = strategy.read_text(encoding="utf-8") if strategy.is_file() else ""
     configured = [Path(value) for value in os.getenv("PII_MODEL_ARTIFACTS", "").split(os.pathsep) if value]
     return {
         "strategy_present": strategy.is_file(),
         "strategy_sha256": file_sha256(strategy),
-        "model_metric_separated_from_policy_metric": (
-            "model" in strategy_text.lower() and "policy" in strategy_text.lower()
-        ) if strategy_text else None,
+        "model_metric_separated_from_policy_metric": None,
         "model_artifacts": _artifact_hashes(configured),
-        "durable_prediction_artifact": any((root / "data").glob("**/predictions*.jsonl")),
-        "external_transfer_set": False,
+        "durable_prediction_artifact": None,
+        "external_transfer_set": None,
     }
 
 
@@ -123,18 +113,20 @@ def collect_evidence(
             "git_sha": _git_sha(root),
             "prd_sha256": file_sha256(prd_path),
             "rfc_sha256": file_sha256(rfc_path),
-            "warehouse_runtime": "postgresql-local",
-            "verified_deployments": ["postgresql-local"],
+            "warehouse_runtime": "postgresql",
+            "verified_deployments": ["postgresql"],
         },
         "source_volumes": {
-            "raw": _directory_profile(settings.raw_dir),
-            "staged": _directory_profile(settings.staged_dir),
-            "unstructured": _unstructured_profile(settings.unstructured_dir),
+            "raw": {"scope": "shared_source_inventory", **_directory_profile(settings.raw_dir)},
+            "staged": _directory_profile(settings.staged_dir / batch_id),
+            "unstructured": _unstructured_profile(settings.unstructured_dir / batch_id),
         },
         "data_artifacts": data_artifacts,
         "policy": _policy_profile(root),
         "resource_metrics": {"cpu": None, "peak_ram_mb": None},
-        "reviewer_visible": (root / "app" / "streamlit_app.py").is_file(),
+        "reviewer_visible": None,
+        "scope": {"data": "surviving_mart_rows_for_batch", "eval_run_id": eval_run_id,
+                  "evaluation_batch_link": "NOT_VERIFIED", "historical_batch_completeness": "NOT_VERIFIED"},
     }
 
     with connect(settings) as conn, conn.cursor() as cur:
@@ -149,8 +141,8 @@ def collect_evidence(
         stage_rows = _rows(
             cur,
             "SELECT stage,status,started_at,finished_at,detail FROM governance.pipeline_runs "
-            "WHERE batch_id=%s ORDER BY started_at",
-            (batch_id,),
+            "WHERE batch_id=%s AND detail->>'eval_run_id'=%s ORDER BY started_at",
+            (batch_id, eval_run_id),
         )
         queue_rows = _rows(
             cur,
@@ -201,10 +193,11 @@ def collect_evidence(
             "OR bbox_json IS NULL OR ocr_confidence IS NULL OR extracted_value IS NULL)",
             (batch_id,),
         )
-        failed_dbt = _rows(
+        undispositioned = _scalar(
             cur,
-            "SELECT test_status FROM governance.dbt_run_metadata WHERE batch_id=%s "
-            "AND test_status='FAIL' ORDER BY created_at DESC LIMIT 1",
+            "SELECT COUNT(*) FROM governance.agent_review_queue WHERE batch_id=%s "
+            "AND (status IN ('OPEN','ESCALATED') OR reviewed_at IS NULL "
+            "OR reviewed_by IS NULL OR reviewed_by='')",
             (batch_id,),
         )
         ocr_extractions = _scalar(
@@ -220,10 +213,10 @@ def collect_evidence(
                     "tests_failed": dbt_row[2],
                     "failure_detail": dbt_row[3],
                     "validated_documents": _scalar(
-                        cur, "SELECT COUNT(DISTINCT document_key) FROM marts.fct_pii_documents"
+                        cur, "SELECT COUNT(DISTINCT document_key) FROM marts.fct_pii_documents WHERE batch_id=%s", (batch_id,)
                     ),
-                    "document_rows": _scalar(cur, "SELECT COUNT(*) FROM marts.fct_pii_documents"),
-                    "validated_spans": _scalar(cur, "SELECT COUNT(*) FROM marts.fct_pii_spans"),
+                    "document_rows": _scalar(cur, "SELECT COUNT(*) FROM marts.fct_pii_documents WHERE batch_id=%s", (batch_id,)),
+                    "validated_spans": _scalar(cur, "SELECT COUNT(*) FROM marts.fct_pii_spans WHERE batch_id=%s", (batch_id,)),
                     "quarantined": _scalar(
                         cur,
                         "SELECT COUNT(*) FROM quarantine.pii_quarantined_documents "
@@ -233,7 +226,8 @@ def collect_evidence(
                     "quarantine_leaks": _scalar(
                         cur,
                         "SELECT COUNT(*) FROM quarantine.pii_quarantined_documents q "
-                        "JOIN marts.fct_pii_documents m USING(document_key) WHERE q.batch_id=%s",
+                        "JOIN marts.fct_pii_documents m ON m.document_key=q.document_key "
+                        "AND m.batch_id=q.batch_id WHERE q.batch_id=%s",
                         (batch_id,),
                     ),
                     "source_datasets": [
@@ -251,11 +245,12 @@ def collect_evidence(
                             (eval_run_id,),
                         )
                     ),
-                    "split_before_preprocessing": True if split_manifests else None,
-                    "fixed_identical_splits": True if split_manifests else None,
-                    "group_aware_split": True if split_manifests else None,
+                    "split_before_preprocessing": None,
+                    "fixed_identical_splits": None,
+                    "group_aware_split": None,
                     "split_manifests": split_manifests,
-                    "k_fold_cross_validation": False,
+                    "k_fold_cross_validation": None,
+                    "scope": "legacy_global_mart_sample_not_batch_bound",
                     "confidence_intervals": any(row[3] is not None and row[4] is not None for row in slice_rows),
                     "slice_analysis": len({row[1] for row in slice_rows}) >= 3,
                     "confusion_analysis": bool(
@@ -281,7 +276,7 @@ def collect_evidence(
                         }
                         for row in stage_rows
                     ],
-                    "resumed_or_failed": any(row[1] == "FAIL" for row in stage_rows),
+                    "resumed_or_failed": any(row[1] in {"FAIL", "FAILED", "PERSISTENCE_FAILED"} for row in stage_rows),
                     "observability_present": bool(stage_rows),
                     "trace_ids": bool(trace_count),
                 },
@@ -291,7 +286,7 @@ def collect_evidence(
                     "state_change_present": bool(audit_count),
                     "observed_actions": [row[0] for row in observed_actions],
                     "human_disposition_complete": bool(queue_rows)
-                    and not any(row[0] == "OPEN" and row[1] > 0 for row in queue_rows),
+                    and undispositioned == 0,
                 },
                 "agent": {
                     "idempotency_scheme": "unique governance.agent_action_log.idempotency_key",
@@ -308,9 +303,9 @@ def collect_evidence(
                 },
                 "architecture": {
                     "dbt_gate_present": dbt_row[0] is not None,
-                    "idempotency_present": True,
-                    "allowlist_present": True,
-                    "document_span_grain_isolated": True,
+                    "idempotency_present": None,
+                    "allowlist_present": None,
+                    "document_span_grain_isolated": None,
                     "ocr_provenance_present": (
                         provenance_missing == 0
                         if provenance_missing is not None
@@ -318,21 +313,17 @@ def collect_evidence(
                         and ocr_extractions > 0
                         else None
                     ),
-                    "quarantine_circuit_breaker_verified": (
-                        True if failed_dbt and not audit_count else None
-                    ),
-                    "components": [
-                        "airflow", "warehouse", "dbt", "ml_evaluator", "triage_agent", "streamlit"
-                    ],
-                    "artifact_registry_present": True,
+                    "quarantine_circuit_breaker_verified": None,
+                    "components": ["warehouse"],
+                    "artifact_registry_present": None,
                     "snowflake_verified": False,
                     "gcp_verified": False,
                     "kubernetes_verified": False,
                 },
                 "artifacts": {
-                    "durable": True,
-                    "versioned": True,
-                    "temporary_only": False,
+                    "durable": None,
+                    "versioned": None,
+                    "temporary_only": None,
                     "hashes": [
                         value
                         for value in (
@@ -347,13 +338,21 @@ def collect_evidence(
             }
         )
 
-    peak_ram = [row[4] for row in operational if row[4] is not None]
-    bundle["resource_metrics"]["peak_ram_mb"] = max(peak_ram) if peak_ram else None
-
+    telemetry = summarize_stages(
+        [row[4] for row in stage_rows if isinstance(row[4], dict)], batch_id, eval_run_id
+    )
+    bundle["resource_metrics"] = {
+        **telemetry,
+        "cpu": telemetry["cpu_seconds"],
+        "peak_ram_mb": (
+            telemetry["max_child_peak_rss_kib"] / 1024
+            if telemetry["max_child_peak_rss_kib"] is not None else None
+        ),
+    }
     bundle["jtbd"] = {
         "validated_data": bundle["data_quality"]["dbt_status"] == "PASS",
-        "evaluation_complete": bundle["ml"]["evaluation_present"],
-        "triage_complete": bundle["actions"]["state_change_present"],
+        "evaluation_complete": None,
+        "triage_complete": any(row[0] == "triage" and row[1] == "SUCCEEDED" for row in stage_rows),
         "reviewer_visible": bundle["reviewer_visible"],
         "human_disposition": bundle["actions"]["human_disposition_complete"],
     }
