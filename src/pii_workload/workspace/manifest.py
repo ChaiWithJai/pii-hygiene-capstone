@@ -7,6 +7,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 IDENTIFIER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}\Z")
@@ -44,7 +45,15 @@ def scoped_path(root: Path, relative: str) -> Path:
     return path
 
 
-@dataclass(frozen=True)
+def _freeze(value: Any) -> Any:
+    if isinstance(value, dict):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+@dataclass(frozen=True, init=False)
 class Workspace:
     root: Path
     workspace_id: str
@@ -55,6 +64,10 @@ class Workspace:
     risk: dict
     detectors: tuple[dict, ...]
     policies: tuple[dict, ...]
+    sources_verified: bool
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError("use Workspace.load() to validate the contract")
 
     @classmethod
     def load(cls, path: Path, *, verify_sources: bool = True) -> Workspace:
@@ -123,5 +136,12 @@ class Workspace:
                 if not isinstance(entry["sha256"], str) or not SHA256.fullmatch(entry["sha256"]):
                     raise ValueError("registry content hash required")
                 identifier(entry["implementation"])
-        return cls(root, payload["workspace_id"], content_hash(payload), payload["intended_use"],
-                   tuple(sources), taxonomy, risk, tuple(payload["detectors"]), tuple(payload["policies"]))
+        instance = object.__new__(cls)
+        values = {"root": root, "workspace_id": payload["workspace_id"],
+                  "manifest_sha256": content_hash(payload), "intended_use": payload["intended_use"],
+                  "sources": sources, "taxonomy": taxonomy, "risk": risk,
+                  "detectors": payload["detectors"], "policies": payload["policies"],
+                  "sources_verified": verify_sources}
+        for key, value in values.items():
+            object.__setattr__(instance, key, _freeze(value))
+        return instance

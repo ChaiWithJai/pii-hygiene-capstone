@@ -39,6 +39,19 @@ def test_workspace_binds_source_and_contract(manifest):
         Workspace.load(path)
 
 
+def test_workspace_nested_state_is_frozen(manifest):
+    path, _ = manifest
+    workspace = Workspace.load(path)
+    with pytest.raises(TypeError):
+        workspace.risk["max_quarantine_rate"] = 1
+    with pytest.raises(TypeError):
+        workspace.sources[0]["fields"]["text"] = "different"
+    with pytest.raises(TypeError):
+        Workspace()
+    assert workspace.sources_verified is True
+    assert Workspace.load(path, verify_sources=False).sources_verified is False
+
+
 @pytest.mark.parametrize("field,value", [
     ("human_approval_required", False), ("schema_version", True),
     ("workspace_id", "../escape"), ("intended_use", ""),

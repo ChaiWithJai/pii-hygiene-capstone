@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.connectors import normalize
+from pii_workload.data_plane.splits import freeze_split
 from pii_workload.workspace.manifest import Workspace, scoped_path
 
 
@@ -39,9 +40,18 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "ingest"])
+    parser.add_argument("command", choices=["validate", "ingest", "split"])
     parser.add_argument("--workspace", type=Path, required=True)
+    parser.add_argument("--dataset-release")
     args = parser.parse_args(argv)
+    if args.command == "split":
+        if not args.dataset_release:
+            parser.error("split requires --dataset-release")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = freeze_split(workspace, store, args.dataset_release)
+        print(json.dumps({"split_manifest_sha256": digest}))
+        return 0
     if args.command == "validate":
         workspace = Workspace.load(args.workspace)
         print(json.dumps({"workspace_id": workspace.workspace_id,

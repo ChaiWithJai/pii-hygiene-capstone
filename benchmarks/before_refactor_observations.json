@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "batch_id": "refactor_before_20261130",
+  "eval_run_id": "eval_20261130T233253Z",
+  "jtbd_status": "INCOMPLETE",
+  "command_exit_code": 0,
+  "command_success_is_not_jtbd_completion": true,
+  "resumed_host_pipeline": {
+    "code_sha_at_start": "f20d1100e7666c5e187068901ced41fa4b149bde",
+    "working_changes_sha256_at_start": "96a9e767d70b118f7bb2378b037cf12fd172819dea62ac8e1c420605cebd27af",
+    "elapsed_seconds": 239.45585382399986,
+    "cpu_user_seconds": 51.424971,
+    "cpu_system_seconds": 1.706581,
+    "peak_rss_kib": 639204,
+    "scope": "host child processes, excludes PostgreSQL and container OCR resource use",
+    "ocr_reused": true,
+    "limitations": "Working tree changed during the run. Not a frozen-code performance comparison."
+  },
+  "source_batch": {"structured_documents": 10000, "malformed_skipped": 21, "ocr_files": 60, "ocr_rows": 715},
+  "dbt": {"models_passed": 21, "tests_passed": 43, "run_seconds": 169.32, "test_seconds": 15.53},
+  "evaluation": {
+    "sampled_documents": 3935,
+    "train_documents": 2750,
+    "validation_documents": 593,
+    "test_documents": 592,
+    "seconds_reported_by_evaluator": 8.6,
+    "scope": "global marts, not isolated batch",
+    "model_ids": ["regex_baseline", "xx_ent_wiki_sm"],
+    "published_1181_document_policy_benchmark_comparable": false
+  },
+  "triage": {"status": "BLOCKED_DQ_FAIL", "cause": "No batch-scoped dbt_run_metadata record from host runner"},
+  "summary": {"dbt_status_reported": "PASS", "scope": "global latest record, inconsistent with triage gate"},
+  "observability": {"otel_export": "FAILED_DNS", "warehouse_cpu_ram": "NOT_VERIFIED", "container_ocr_cpu_ram": "NOT_VERIFIED"},
+  "human_disposition": "NOT_VERIFIED",
+  "required_after_comparison": "Run frozen code with identical sources, memberships, cache state, measurement scope and successful JTBD; do not claim speedup from this interrupted/resumed observation."
+}
