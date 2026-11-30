@@ -225,6 +225,8 @@ def test_required_schema_qualified_relations_exist():
         "governance.pipeline_runs",
         "governance.agent_action_log",
         "governance.agent_review_queue",
+        "governance.contract_agent_runs",
+        "governance.contract_agent_findings",
     ):
         assert relation in combined, f"missing relation: {relation}"
 
@@ -252,13 +254,14 @@ def test_airflow_url_uses_documented_local_port():
 def test_required_tab_labels():
     module = _module()
     labels = list(module.TAB_LABELS)
-    assert len(labels) == 4
+    assert len(labels) == 5
     joined = " ".join(labels).lower()
     assert "1m+" in joined
     assert "pipeline" in joined
     assert "ml" in joined
     assert "traceability" in joined
     assert "review queue" in joined
+    assert "contract agents" in joined
 
 
 def test_dbt_badge_labels_are_textual():

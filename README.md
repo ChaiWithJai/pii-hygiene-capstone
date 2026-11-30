@@ -218,6 +218,7 @@ require a populated local warehouse.
 - `docs/operations.md` — runbook and failure handling
 - `docs/ml-evaluation.md` — split, metrics, slices, and limitations
 - `docs/agent-policy.md` — quality gate, decisions, tools, and audit behavior
+- `docs/contract-agents.md` — persistent PRD/RFC reviews and JTBD certification
 - `docs/snowflake-port.md` — **UNVERIFIED** Snowflake portability guidance
 - `docs/gcp-portability.md` — **UNVERIFIED** GCP/BigQuery portability guidance
 - `CONTRIBUTING.md` — development and contribution workflow

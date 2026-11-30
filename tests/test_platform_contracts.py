@@ -50,10 +50,13 @@ def test_airflow_dag_is_parseable_and_has_gates() -> None:
         "dbt_run",
         "dbt_test",
         "ml_evaluate_detectors",
+        "preliminary_contract_review",
         "triage_agent",
         "pipeline_summary",
+        "final_contract_review",
     } <= task_ids
-    assert "dbt_test >> ml_eval >> triage" in source
+    assert "dbt_test >> ml_eval >> preliminary_contract_review >> triage >> summary" in source
+    assert "summary >> final_contract_review" in source
     assert "governance.dbt_run_metadata" in source
 
 

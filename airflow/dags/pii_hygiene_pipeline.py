@@ -272,6 +272,19 @@ with DAG(
         append_env=True,
     )
 
+    preliminary_contract_review = BashOperator(
+        task_id="preliminary_contract_review",
+        bash_command=(
+            "set +e; "
+            f"{_python('agent.contract_review')} --phase preliminary "
+            "--batch-id {{ params.batch_id }} --eval-run-id eval_{{ ts_nodash }}; "
+            "rc=$?; echo contract_review_exit=$rc; exit 0"
+        ),
+        execution_timeout=timedelta(minutes=15),
+        env={**TRACE_ENV, "PII_BATCH_ID": "{{ params.batch_id }}"},
+        append_env=True,
+    )
+
     triage = BashOperator(
         task_id="triage_agent",
         bash_command=(
@@ -291,5 +304,19 @@ with DAG(
         append_env=True,
     )
 
+    final_contract_review = BashOperator(
+        task_id="final_contract_review",
+        bash_command=(
+            "set +e; "
+            f"{_python('agent.contract_review')} --phase final "
+            "--batch-id {{ params.batch_id }} --eval-run-id eval_{{ ts_nodash }}; "
+            "rc=$?; echo contract_review_exit=$rc; exit 0"
+        ),
+        execution_timeout=timedelta(minutes=15),
+        env={**TRACE_ENV, "PII_BATCH_ID": "{{ params.batch_id }}"},
+        append_env=True,
+    )
+
     ensure_data >> generate_docs >> ocr_extract >> load_raw >> dbt_run >> dbt_test
-    dbt_test >> ml_eval >> triage >> summary
+    dbt_test >> ml_eval >> preliminary_contract_review >> triage >> summary
+    summary >> final_contract_review

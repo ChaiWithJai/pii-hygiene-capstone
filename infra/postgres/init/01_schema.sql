@@ -195,3 +195,42 @@ CREATE TABLE IF NOT EXISTS governance.pipeline_runs (
     finished_at TIMESTAMPTZ,
     detail      JSONB
 );
+
+-- Advisory PRD/RFC contract-agent reviews. Deterministic findings remain
+-- queryable even when the optional OpenCode narrative layer is unavailable.
+CREATE TABLE IF NOT EXISTS governance.contract_agent_runs (
+    review_id                    TEXT PRIMARY KEY,
+    batch_id                    TEXT NOT NULL,
+    eval_run_id                 TEXT NOT NULL,
+    phase                       TEXT NOT NULL
+                                    CHECK (phase IN ('preliminary', 'final')),
+    agent_name                  TEXT NOT NULL CHECK (agent_name IN ('prd', 'rfc')),
+    canonical_document_sha256   TEXT NOT NULL,
+    evidence_sha256             TEXT NOT NULL,
+    code_sha                    TEXT NOT NULL,
+    opencode_session_id         TEXT,
+    narrative_status            TEXT NOT NULL,
+    verdict                     TEXT NOT NULL,
+    summary                     TEXT NOT NULL,
+    evidence_path               TEXT NOT NULL,
+    report_path                 TEXT NOT NULL,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at                TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_contract_runs_batch_phase
+    ON governance.contract_agent_runs (batch_id, eval_run_id, phase, agent_name);
+
+CREATE TABLE IF NOT EXISTS governance.contract_agent_findings (
+    review_id            TEXT NOT NULL
+                            REFERENCES governance.contract_agent_runs(review_id),
+    requirement_id       TEXT NOT NULL,
+    severity             TEXT NOT NULL,
+    result               TEXT NOT NULL
+                            CHECK (result IN ('PASS', 'FAIL', 'WARNING', 'NOT_VERIFIED')),
+    source_reference     TEXT NOT NULL,
+    evidence_references  JSONB NOT NULL,
+    explanation          TEXT NOT NULL,
+    remediation          TEXT NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (review_id, requirement_id)
+);

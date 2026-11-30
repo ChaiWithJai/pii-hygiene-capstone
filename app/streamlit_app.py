@@ -56,6 +56,7 @@ TAB_LABELS = (
     "Corpus risk & ML slices",
     "High-variety source traceability",
     "Agent actions & review queue",
+    "PRD/RFC contract agents",
 )
 
 # ---------------------------------------------------------------------------
@@ -142,6 +143,50 @@ SELECT
 FROM governance.pipeline_runs
 ORDER BY started_at DESC
 LIMIT 100
+"""
+
+CONTRACT_AGENT_RUNS_SQL = """
+SELECT
+    completed_at,
+    batch_id,
+    eval_run_id,
+    phase,
+    agent_name,
+    verdict,
+    narrative_status,
+    summary,
+    evidence_sha256,
+    evidence_path,
+    report_path,
+    opencode_session_id
+FROM governance.contract_agent_runs
+ORDER BY completed_at DESC
+LIMIT 50
+"""
+
+CONTRACT_AGENT_FINDINGS_SQL = """
+SELECT
+    r.completed_at,
+    r.batch_id,
+    r.phase,
+    r.agent_name,
+    f.requirement_id,
+    f.severity,
+    f.result,
+    f.source_reference,
+    f.explanation,
+    f.remediation,
+    f.evidence_references
+FROM governance.contract_agent_findings AS f
+JOIN governance.contract_agent_runs AS r USING (review_id)
+WHERE f.result <> 'PASS'
+ORDER BY r.completed_at DESC,
+         CASE f.severity
+           WHEN 'CRITICAL' THEN 1 WHEN 'HIGH' THEN 2
+           WHEN 'MEDIUM' THEN 3 ELSE 4
+         END,
+         f.requirement_id
+LIMIT 200
 """
 
 FILTER_SOURCE_OPTIONS_SQL = """
@@ -417,6 +462,8 @@ SQL_CONSTANTS = (
     QUARANTINE_TOTAL_SQL,
     QUARANTINE_BY_REASON_SQL,
     PIPELINE_RUNS_SQL,
+    CONTRACT_AGENT_RUNS_SQL,
+    CONTRACT_AGENT_FINDINGS_SQL,
     FILTER_SOURCE_OPTIONS_SQL,
     FILTER_LANGUAGE_OPTIONS_SQL,
     FILTER_TIER_OPTIONS_SQL,
@@ -1839,6 +1886,132 @@ def render_agent_actions(cache_key: str) -> None:
                 _queue_action(task_id, "ESCALATED", reviewer, note)
 
 
+def render_contract_agents(cache_key: str) -> None:
+    """Tab 5: advisory PRD/RFC reviews and the workload/JTBD evidence chain."""
+    if st is None:
+        return
+    st.subheader("Canonical contract reviews")
+    st.caption(
+        "The PRD Product Agent and RFC Architecture Agent are advisory. "
+        "Deterministic findings remain authoritative when the optional OpenCode "
+        "narrative layer is unavailable."
+    )
+    runs = query(
+        CONTRACT_AGENT_RUNS_SQL,
+        {},
+        cache_key,
+        columns=[
+            "completed_at",
+            "batch_id",
+            "eval_run_id",
+            "phase",
+            "agent_name",
+            "verdict",
+            "narrative_status",
+            "summary",
+            "evidence_sha256",
+            "evidence_path",
+            "report_path",
+            "opencode_session_id",
+        ],
+    )
+    if runs.empty:
+        st.info(
+            "No contract reviews exist yet. Run both agents at either checkpoint:\n\n"
+            "```bash\npython -m agent.contract_review --phase final "
+            "--batch-id local_dev_001 --eval-run-id <eval-id>\n```"
+        )
+    else:
+        display = runs.copy()
+        display["completed_at"] = display["completed_at"].map(format_timestamp)
+        st.dataframe(display, use_container_width=True, hide_index=True)
+        latest = runs.iloc[0]
+        st.markdown("**Latest immutable artifacts**")
+        st.code(
+            f"evidence: {latest.get('evidence_path')}\n"
+            f"report:   {latest.get('report_path')}\n"
+            f"sha256:   {latest.get('evidence_sha256')}"
+        )
+
+    findings = query(
+        CONTRACT_AGENT_FINDINGS_SQL,
+        {},
+        cache_key,
+        columns=[
+            "completed_at",
+            "batch_id",
+            "phase",
+            "agent_name",
+            "requirement_id",
+            "severity",
+            "result",
+            "source_reference",
+            "explanation",
+            "remediation",
+            "evidence_references",
+        ],
+    )
+    st.subheader("Unmet and unverified requirements")
+    if findings.empty:
+        st.success("No non-PASS contract findings are available.")
+    else:
+        for _, row in findings.iterrows():
+            heading = (
+                f"{row.get('severity')} · {row.get('result')} · "
+                f"{row.get('agent_name')} · {row.get('requirement_id')}"
+            )
+            with st.expander(heading):
+                st.write(row.get("explanation"))
+                st.markdown(f"**Canonical source:** {row.get('source_reference')}")
+                st.markdown(f"**Remediation:** {row.get('remediation')}")
+                st.json(row.get("evidence_references"))
+
+    st.subheader("Workload timeline")
+    timeline = query(
+        PIPELINE_RUNS_SQL,
+        {},
+        cache_key,
+        columns=[
+            "batch_id",
+            "stage",
+            "status",
+            "started_at",
+            "finished_at",
+            "duration_seconds",
+        ],
+    )
+    if timeline.empty:
+        st.warning("Stage timing evidence is NOT_VERIFIED for the current warehouse.")
+    else:
+        st.dataframe(timeline, use_container_width=True, hide_index=True)
+
+    st.subheader("Privacy–utility frontier")
+    st.warning(
+        "The committed warehouse records detector metrics, but the newer redaction "
+        "policy frontier is not yet persisted in a canonical mart. Until it is, "
+        "system-level cleanliness and unannotated masking remain NOT_VERIFIED here "
+        "and must not be presented as standalone model performance."
+    )
+
+    statuses = query(
+        QUEUE_STATUS_COUNTS_SQL, {}, cache_key, columns=["status", "tasks"]
+    )
+    st.subheader("Human disposition")
+    if statuses.empty:
+        st.warning("No review-queue disposition evidence is available.")
+    else:
+        st.dataframe(statuses, use_container_width=True, hide_index=True)
+        open_count = sum(
+            safe_int(row.get("tasks"))
+            for _, row in statuses.iterrows()
+            if row.get("status") == "OPEN"
+        )
+        if open_count:
+            st.info(f"JTBD human disposition is incomplete: {open_count} OPEN tasks.")
+        else:
+            st.success("No OPEN tasks remain; rerun final certification to capture this state.")
+
+
 def main() -> None:
     """Entry point; Streamlit executes this module as ``__main__``."""
     if st is None:
@@ -1854,7 +2027,7 @@ def main() -> None:
     cache_key = load_cache_key()
     render_sidebar(cache_key)
     render_header(cache_key)
-    tab_health, tab_risk, tab_trace, tab_agent = st.tabs(list(TAB_LABELS))
+    tab_health, tab_risk, tab_trace, tab_agent, tab_contract = st.tabs(list(TAB_LABELS))
     with tab_health:
         render_pipeline_health(cache_key)
     with tab_risk:
@@ -1863,6 +2036,8 @@ def main() -> None:
         render_traceability(cache_key)
     with tab_agent:
         render_agent_actions(cache_key)
+    with tab_contract:
+        render_contract_agents(cache_key)
 
 
 if __name__ == "__main__":
