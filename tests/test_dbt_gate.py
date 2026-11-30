@@ -31,3 +31,27 @@ def test_adapter_records_running_then_failure(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         run_gate("run", "batch", ["dbt", "test"], tmp_path)
     assert [r["status"] for r in records] == ["RUNNING", "FAIL"]
+
+
+def test_duplicate_unique_id_rejected(tmp_path):
+    # Bonsai draft, reviewed: dbt's status is 'pass', not 'passed'.
+    artifact = tmp_path / "artifact.json"
+    artifact.write_text(json.dumps({
+        "metadata": {"invocation_id": "inv-1"},
+        "results": [{"unique_id": "test.foo", "status": "pass"},
+                    {"unique_id": "test.foo", "status": "pass"}],
+    }))
+    result = classify_tests(0, artifact, 0.0)
+    assert result["status"] == "FAIL"
+    assert result["reason"] == "malformed_test_artifact"
+
+
+def test_non_test_id_rejected(tmp_path):
+    artifact = tmp_path / "artifact.json"
+    artifact.write_text(json.dumps({
+        "metadata": {"invocation_id": "inv-1"},
+        "results": [{"unique_id": "model.foo", "status": "pass"}],
+    }))
+    result = classify_tests(0, artifact, 0.0)
+    assert result["status"] == "FAIL"
+    assert result["reason"] == "malformed_test_artifact"

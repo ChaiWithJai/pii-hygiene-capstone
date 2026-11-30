@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "authority": "ADVISORY_ONLY",
+  "runtime_fingerprint": "b1-adfffbe",
+  "execution_access": "No tools or filesystem access provided to either model",
+  "input_scope": "Synthetic engineering requirements only; no corpus records",
+  "lfm": {
+    "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+    "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+    "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+    "attempts": [
+      {"max_tokens": 256, "result": "REJECTED_TRUNCATED", "content_empty": true},
+      {"max_tokens": 1536, "result": "REJECTED_WRONG_TASK", "reason": "Conflated missing dbt evidence with redaction quality"},
+      {"max_tokens": 1536, "result": "ACCEPTED_BOUNDED_SELECTION", "completion_tokens": 284,
+       "task_id": "A", "reason": "Adds regression tests for duplicate and non-test IDs in artifact validation"}
+    ]
+  },
+  "bonsai": {
+    "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+    "sha256": "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe",
+    "attempts": [
+      {"max_tokens": 2048, "result": "REJECTED_TRUNCATED", "content_empty": true,
+       "decode_tokens_per_second": 32.19974804601641},
+      {"max_tokens": 1024, "reasoning_effort": "none", "completion_tokens": 257,
+       "result": "ACCEPTED_WITH_REVIEW_CORRECTIONS", "decode_tokens_per_second": 33.47708865975391,
+       "corrections": "Changed invalid dbt status passed to pass; asserted malformed artifact reason to avoid false-positive tests"}
+    ],
+    "accepted_code": "tests/test_dbt_gate.py: duplicate and non-test ID cases"
+  },
+  "interpretation": "Local inference is verified, but a loaded model or valid JSON is not sufficient evidence of task correctness. This is a smoke exercise, not an agent-quality benchmark."
+}
