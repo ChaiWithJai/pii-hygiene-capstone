@@ -38,7 +38,7 @@ def stage_commands(args) -> dict[str, list[str]]:
         "dbt_test": module("scripts.dbt_gate") + ["--run-id", args.run_id, *batch,
                      "--target-path", str(args.evidence_root / args.run_id / "dbt-test"),
                      "--", *dbt, "test", *dbt_flags],
-        "ml_evaluation": module("ml.evaluate_pii_detectors") + ["--eval-run-id", args.eval_run_id,
+        "ml_evaluation": module("ml.evaluate_pii_detectors") + [*batch, "--eval-run-id", args.eval_run_id,
                            "--max-docs", str(args.eval_max_docs)],
         "preliminary_review": [*review, "--phase", "preliminary"],
         "triage": module("agent.triage_agent") + ["--max-actions", str(args.max_actions)],

@@ -1010,7 +1010,7 @@ def _safe_float(value: Any) -> float | None:
         return None
 
 
-def _load_structured_documents(conn: Any, max_docs: int) -> list[EvaluatedDoc]:
+def _load_structured_documents(conn: Any, max_docs: int, batch_id: str) -> list[EvaluatedDoc]:
     """Load validated documents, joining text/template from staging or raw."""
     from common.db import read_sql, table_exists
 
@@ -1032,7 +1032,8 @@ def _load_structured_documents(conn: Any, max_docs: int) -> list[EvaluatedDoc]:
         stg_columns = _relation_columns(conn, STAGING_DOCUMENTS)
         if "raw_text" in stg_columns:
             join_clause = (
-                f"LEFT JOIN {STAGING_DOCUMENTS} s ON s.document_key = d.document_key"
+                f"LEFT JOIN {STAGING_DOCUMENTS} s ON s.document_key = d.document_key "
+                "AND s.batch_id = d.batch_id"
             )
             text_expr = "s.raw_text"
             if "template_hash" in stg_columns:
@@ -1045,11 +1046,11 @@ def _load_structured_documents(conn: Any, max_docs: int) -> list[EvaluatedDoc]:
         raw_columns = _relation_columns(conn, RAW_DOCUMENTS)
         if "raw_text" in raw_columns:
             join_clause = (
-                "LEFT JOIN (SELECT DISTINCT ON (document_key) document_key, "
+                "LEFT JOIN (SELECT DISTINCT ON (batch_id, document_key) batch_id, document_key, "
                 "raw_text, template_hash, language, domain "
                 f"FROM {RAW_DOCUMENTS} "
-                "ORDER BY document_key, ingested_at DESC) r "
-                "ON r.document_key = d.document_key"
+                "ORDER BY batch_id, document_key, ingested_at DESC) r "
+                "ON r.document_key = d.document_key AND r.batch_id = d.batch_id"
             )
             text_expr = "r.raw_text"
             template_expr = "r.template_hash"
@@ -1070,10 +1071,11 @@ def _load_structured_documents(conn: Any, max_docs: int) -> list[EvaluatedDoc]:
             {doc_col("batch_id")} AS batch_id
         FROM {MART_DOCUMENTS} d
         {join_clause}
+        WHERE d.batch_id = %s
         ORDER BY md5(d.document_key)
         LIMIT %s
     """
-    rows = read_sql(conn, sql, (int(max_docs),))
+    rows = read_sql(conn, sql, (batch_id, int(max_docs)))
     documents: list[EvaluatedDoc] = []
     for row in rows:
         (
@@ -1113,7 +1115,7 @@ def _load_structured_documents(conn: Any, max_docs: int) -> list[EvaluatedDoc]:
 
 
 def _load_structured_spans(
-    conn: Any, document_keys: Sequence[str]
+    conn: Any, document_keys: Sequence[str], batch_id: str
 ) -> dict[str, list[Span]]:
     """Load gold spans for the sampled documents."""
     from common.db import read_sql
@@ -1130,9 +1132,9 @@ def _load_structured_spans(
         SELECT document_key, raw_entity_label, start_offset, end_offset,
                {tier_expr} AS privacy_tier
         FROM {MART_SPANS}
-        WHERE document_key = ANY(%s)
+        WHERE document_key = ANY(%s) AND batch_id = %s
     """
-    rows = read_sql(conn, sql, (list(document_keys),))
+    rows = read_sql(conn, sql, (list(document_keys), batch_id))
     grouped: dict[str, list[Span]] = defaultdict(list)
     for document_key, raw_label, start, end, tier in rows:
         if start is None or end is None:
@@ -1151,7 +1153,7 @@ def _load_structured_spans(
 
 
 def _load_unstructured_documents(
-    conn: Any, limit: int
+    conn: Any, limit: int, batch_id: str
 ) -> tuple[list[EvaluatedDoc], list[float]]:
     """Build page-level OCR documents from the unstructured marts."""
     from common.db import read_sql, table_exists
@@ -1184,10 +1186,11 @@ def _load_unstructured_documents(
                {domain_expr} AS domain,
                {source_expr} AS source_dataset
         FROM {MART_UNSTRUCTURED}
+        WHERE batch_id = %s
         ORDER BY md5(document_key || ':' || {page_expr}::text)
         LIMIT %s
     """
-    rows = read_sql(conn, sql, (max(100, int(limit) * 8),))
+    rows = read_sql(conn, sql, (batch_id, max(100, int(limit) * 8)))
     grouped: dict[tuple[str, int], dict[str, Any]] = {}
     confidences: list[float] = []
     for row in rows:
@@ -1248,7 +1251,7 @@ def _load_unstructured_documents(
                 template_hash=None,
                 modality="ocr_perturbed_pdf",
                 source_dataset=entry["source_dataset"],
-                batch_id=None,
+                batch_id=batch_id,
                 spans=spans,
                 text_char_length=len(entry["text"]),
                 span_count=len(spans),
@@ -1264,14 +1267,17 @@ def build_documents(
     conn: Any,
     *,
     max_docs: int,
+    batch_id: str = "",
 ) -> tuple[list[EvaluatedDoc], list[float], Counter[str]]:
     """Load structured + unstructured evaluation documents."""
     if max_docs <= 0:
         raise EvaluationError("--max-docs must be a positive integer")
+    if not batch_id:
+        raise EvaluationError("A batch_id is required for evaluation")
     checkpoint = max(1, min(int(max_docs), int(max_docs * 0.85)))
-    documents = _load_structured_documents(conn, checkpoint)
+    documents = _load_structured_documents(conn, checkpoint, batch_id)
     spans = _load_structured_spans(
-        conn, [doc.document_key for doc in documents]
+        conn, [doc.document_key for doc in documents], batch_id
     )
     unknown = Counter()
     for document in documents:
@@ -1294,7 +1300,7 @@ def build_documents(
     confidences: list[float] = []
     if remaining:
         unstructured, confidences = _load_unstructured_documents(
-            conn, remaining
+            conn, remaining, batch_id
         )
     for document in unstructured:
         document.dominant_tier = dominant_privacy_tier(
@@ -1679,6 +1685,7 @@ def _sql_missingness_records(
     conn: Any,
     relation: str,
     columns: Sequence[str],
+    batch_id: str,
 ) -> list[MissingnessRecord]:
     """Count nulls directly in the warehouse for the named columns."""
     from common.db import table_exists
@@ -1694,7 +1701,7 @@ def _sql_missingness_records(
         f"COUNT(*) FILTER (WHERE {column} IS NULL)" for column in selected
     )
     with conn.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*), {filters} FROM {relation}")
+        cur.execute(f"SELECT COUNT(*), {filters} FROM {relation} WHERE batch_id=%s", (batch_id,))
         row = cur.fetchone()
     total = int(row[0])
     records: list[MissingnessRecord] = []
@@ -1717,8 +1724,9 @@ def _collect_audit_records(
     conn: Any,
     documents: Sequence[EvaluatedDoc],
     ocr_confidences: Sequence[float],
+    batch_id: str,
 ) -> list[MissingnessRecord]:
-    """Prefer warehouse-wide null counts; fall back to the sampled documents."""
+    """Prefer batch-scoped null counts; fall back to the sampled documents."""
     from common.db import table_exists
 
     columns = (
@@ -1733,11 +1741,11 @@ def _collect_audit_records(
     records: list[MissingnessRecord] = []
     if table_exists(conn, "staging", "stg_pii_documents"):
         records.extend(
-            _sql_missingness_records(conn, STAGING_DOCUMENTS, columns)
+            _sql_missingness_records(conn, STAGING_DOCUMENTS, columns, batch_id)
         )
     elif table_exists(conn, "raw", "pii_documents_raw"):
         records.extend(
-            _sql_missingness_records(conn, RAW_DOCUMENTS, columns)
+            _sql_missingness_records(conn, RAW_DOCUMENTS, columns, batch_id)
         )
     present = {record.column_name for record in records}
     if present != set(columns):
@@ -1747,7 +1755,7 @@ def _collect_audit_records(
         )
     records.extend(
         _sql_missingness_records(
-            conn, MART_UNSTRUCTURED, ("ocr_confidence",)
+            conn, MART_UNSTRUCTURED, ("ocr_confidence",), batch_id
         )
     )
     if not any(record.column_name == "ocr_confidence" for record in records):
@@ -1834,9 +1842,9 @@ def _run_evaluation(args: argparse.Namespace) -> int:
                 "Run dbt (pipeline -> dbt_run) before evaluating.",
             )
             with conn.cursor() as cur:
-                cur.execute(f"SELECT COUNT(*) FROM {MART_DOCUMENTS}")
+                cur.execute(f"SELECT COUNT(*) FROM {MART_DOCUMENTS} WHERE batch_id=%s", (args.batch_id,))
                 total_docs = int(cur.fetchone()[0])
-                cur.execute(f"SELECT COUNT(*) FROM {MART_SPANS}")
+                cur.execute(f"SELECT COUNT(*) FROM {MART_SPANS} WHERE batch_id=%s", (args.batch_id,))
                 total_spans = int(cur.fetchone()[0])
             if total_docs == 0:
                 raise EvaluationError(
@@ -1850,7 +1858,7 @@ def _run_evaluation(args: argparse.Namespace) -> int:
                 )
 
             documents, ocr_confidences, unknown = build_documents(
-                conn, max_docs=max_docs
+                conn, max_docs=max_docs, batch_id=args.batch_id
             )
             if not documents:
                 raise EvaluationError(
@@ -1891,7 +1899,7 @@ def _run_evaluation(args: argparse.Namespace) -> int:
             test_texts = [doc.raw_text for doc in test_docs]
 
             audit_records = _collect_audit_records(
-                conn, documents, ocr_confidences
+                conn, documents, ocr_confidences, args.batch_id
             )
             audit_written = write_audit_rows(conn, eval_run_id, audit_records)
             print(f"Missingness audit rows: {audit_written}")
@@ -2006,6 +2014,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Evaluate regex and local NER PII detectors on dbt marts."
     )
+    parser.add_argument("--batch-id", required=True)
     parser.add_argument(
         "--eval-run-id",
         required=True,

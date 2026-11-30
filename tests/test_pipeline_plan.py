@@ -22,3 +22,5 @@ def test_shared_plan_keeps_checkpoints_and_scope(tmp_path):
     assert "scripts.dbt_gate" in commands["dbt_test"]
     assert "scripts.dbt_models" in commands["dbt_run"]
     assert commands["triage"][-1] == "2"
+    command = commands["ml_evaluation"]
+    assert command[command.index("--batch-id") + 1] == "batch"
