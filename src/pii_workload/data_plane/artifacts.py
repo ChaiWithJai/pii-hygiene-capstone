@@ -51,4 +51,7 @@ class ArtifactStore:
         data = self.path(digest).read_bytes()
         if hashlib.sha256(data).hexdigest() != digest:
             raise ValueError("artifact hash mismatch")
-        return json.loads(data)
+        value = json.loads(data)
+        if canonical_bytes(value) != data:
+            raise ValueError("artifact is not canonical JSON")
+        return value

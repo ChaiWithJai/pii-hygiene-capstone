@@ -82,6 +82,17 @@ def test_artifacts_reject_nonfinite_and_path_injection(tmp_path):
         store.get("../secret")
 
 
+@pytest.mark.parametrize("raw", [b'{"x":NaN}', b'{ "x": 1 }', b'{"x":1,"x":2}'])
+def test_noncanonical_artifacts_fail_even_with_matching_digest(tmp_path, raw):
+    store = ArtifactStore(tmp_path)
+    digest = hashlib.sha256(raw).hexdigest()
+    target = store.path(digest)
+    target.parent.mkdir(parents=True)
+    target.write_bytes(raw)
+    with pytest.raises(ValueError):
+        store.get(digest)
+
+
 def test_manifest_mapping_ingests_unfamiliar_corpus(manifest):
     path, _ = manifest
     accepted, rejected = normalize(Workspace.load(path))
@@ -107,3 +118,31 @@ def test_duplicate_and_invalid_rows_never_enter_accepted(manifest):
     assert accepted == []
     assert len(rejected) == 6
     assert all(set(row) == {"source_id", "source_sha256", "row", "reason"} for row in rejected)
+
+
+def test_ingestion_publishes_stable_scoped_artifacts(manifest):
+    from pii_workload.__main__ import ingest, main
+
+    path, _ = manifest
+    first = ingest(path)
+    assert first == ingest(path)
+    assert first["quality_gate"] == "PASS"
+    assert first["release_approval"] == "NOT_VERIFIED"
+    store = ArtifactStore(path.parent / ".pii/artifacts")
+    dataset = store.get(first["dataset_release"])
+    documents = store.get(dataset["documents_sha256"])
+    assert documents["workspace_id"] == "second-corpus"
+    assert len(documents["documents"]) == 1
+    assert main(["validate", "--workspace", str(path)]) == 0
+    assert main(["ingest", "--workspace", str(path)]) == 0
+
+
+def test_empty_corpus_holds_not_passes(manifest):
+    from pii_workload.__main__ import ingest, main
+
+    path, payload = manifest
+    (path.parent / "input.jsonl").write_bytes(b"")
+    payload["sources"][0]["sha256"] = hashlib.sha256(b"").hexdigest()
+    path.write_text(json.dumps(payload))
+    assert ingest(path)["quality_gate"] == "HOLD"
+    assert main(["ingest", "--workspace", str(path)]) == 2

@@ -9,6 +9,13 @@ description = "Local-first, CNCF-aligned multi-source PII hygiene, evaluation an
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 
+[project.scripts]
+pii-data-agent = "pii_workload.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["pii_workload*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
