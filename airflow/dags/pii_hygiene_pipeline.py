@@ -107,9 +107,10 @@ def _write_status(
 
 
 def run_dbt_test(**context: object) -> None:
+    from scripts.dbt_gate import run_gate
+
     params = context["params"]  # type: ignore[index]
     batch_id = str(params["batch_id"])
-    started_at = datetime.now(UTC)
     cmd = [
         *_dbt_command(),
         "test",
@@ -118,35 +119,10 @@ def run_dbt_test(**context: object) -> None:
         "--profiles-dir",
         DBT_DIR,
         "--vars",
-        json.dumps({"quarantine_threshold": float(QUARANTINE_THRESHOLD)}),
+        json.dumps({"quarantine_threshold": float(QUARANTINE_THRESHOLD), "batch_id": batch_id}),
     ]
-    result = subprocess.run(
-        cmd, cwd=PROJECT_DIR, capture_output=True, text=True, check=False
-    )
-    print(result.stdout[-12000:])
-    print(result.stderr[-4000:], file=sys.stderr)
-    finished_at = datetime.now(UTC)
-    status = "PASS" if result.returncode == 0 else "FAIL"
-    artifact = Path(DBT_DIR) / "target" / "run_results.json"
-    results = []
-    if artifact.exists() and artifact.stat().st_mtime >= started_at.timestamp():
-        results = json.loads(artifact.read_text(encoding="utf-8")).get("results", [])
-    _write_status(
-        str(context["run_id"]),
-        batch_id,
-        status,
-        started_at,
-        finished_at,
-        result.returncode,
-        (result.stdout + "\n" + result.stderr)[-4000:],
-        tests_passed=sum(row["status"] == "pass" for row in results),
-        tests_failed=sum(row["status"] in {"fail", "error"} for row in results),
-    )
-    if result.returncode != 0:
-        raise AirflowException(
-            "dbt tests failed. The triage agent is gated and will not run. "
-            "Inspect governance.dbt_run_metadata and quarantine.pii_quarantined_documents."
-        )
+    run_gate(str(context["run_id"]), batch_id, cmd,
+             Path(os.environ.get("DBT_TARGET_PATH", f"{DBT_DIR}/target")))
 
 
 def ensure_batch(**context: object) -> None:

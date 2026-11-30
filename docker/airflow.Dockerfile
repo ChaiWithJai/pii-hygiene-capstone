@@ -17,5 +17,5 @@ RUN pip install --no-cache-dir \
  && python3 -m venv /home/airflow/dbt-venv \
  && /home/airflow/dbt-venv/bin/pip install --no-cache-dir -r /tmp/requirements-dbt.txt
 
-ENV PYTHONPATH=/opt/pii \
+ENV PYTHONPATH=/opt/pii:/opt/pii/src \
     DBT_BINARY=/home/airflow/dbt-venv/bin/dbt

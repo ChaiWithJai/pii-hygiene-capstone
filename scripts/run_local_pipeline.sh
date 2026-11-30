@@ -5,6 +5,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+export PYTHONPATH="$(pwd)/src:$(pwd)${PYTHONPATH:+:$PYTHONPATH}"
 
 # Host defaults: warehouse is published on 127.0.0.1:5433.
 export PII_DB_HOST="${PII_DB_HOST:-127.0.0.1}"
@@ -50,9 +51,10 @@ fi
 "$PY" -m ingestion.load_raw --batch-id "$PII_BATCH_ID"
 
 "$DBT" run --project-dir dbt_pii_hygiene --profiles-dir dbt_pii_hygiene --target "$DBT_TARGET"
-"$DBT" test --project-dir dbt_pii_hygiene --profiles-dir dbt_pii_hygiene --target "$DBT_TARGET"
-
 RUN_ID="eval_$(date -u +%Y%m%dT%H%M%SZ)"
+"$PY" -m scripts.dbt_gate --run-id "$RUN_ID" --batch-id "$PII_BATCH_ID" \
+  --target-path "${DBT_TARGET_PATH:-$(pwd)/dbt_pii_hygiene/target}" -- \
+  "$DBT" test --project-dir dbt_pii_hygiene --profiles-dir dbt_pii_hygiene --target "$DBT_TARGET"
 "$PY" -m ml.evaluate_pii_detectors --eval-run-id "$RUN_ID"
 "$PY" -m agent.triage_agent
 "$PY" -m scripts.pipeline_summary --batch-id "$PII_BATCH_ID"
