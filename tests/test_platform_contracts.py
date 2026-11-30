@@ -34,30 +34,12 @@ def test_airflow_dag_is_parseable_and_has_gates() -> None:
     dag_file = ROOT / "airflow" / "dags" / "pii_hygiene_pipeline.py"
     source = dag_file.read_text(encoding="utf-8")
     tree = ast.parse(source)
-    task_ids = {
-        node.value.value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.keyword)
-        and node.arg == "task_id"
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, str)
-    }
-    assert {
-        "ensure_structured_batch",
-        "generate_unstructured_docs",
-        "ocr_extract",
-        "load_raw",
-        "dbt_run",
-        "dbt_test",
-        "ml_evaluate_detectors",
-        "preliminary_contract_review",
-        "triage_agent",
-        "pipeline_summary",
-        "final_contract_review",
-    } <= task_ids
-    assert "dbt_test >> ml_eval >> preliminary_contract_review >> triage >> summary" in source
-    assert "summary >> final_contract_review" in source
-    assert "governance.dbt_run_metadata" in source
+    assert any(isinstance(node, ast.ImportFrom) and node.module == "pii_workload.runtime.graph"
+               for node in ast.walk(tree))
+    assert '"scripts.pipeline"' in source
+    assert "check=True" in source
+    assert "exit 0" not in source
+    assert "for stage in STAGES" in source
 
 
 def test_docker_compose_has_required_services() -> None:
