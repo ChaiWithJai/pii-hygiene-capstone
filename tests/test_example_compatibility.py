@@ -65,6 +65,13 @@ def test_benchmark_preflight_never_equates_presence_with_reproduction(tmp_path):
     missing = inventory(tmp_path)
     assert missing["artifacts"]["corrected_corpus"]["relative_path"] == "pii-all-corrected.parquet"
     assert set(missing["missing_roles"]) == set(REQUIRED)
+    protocol = missing["sampling_protocol"]
+    assert protocol["actual_document_membership"] == "NOT_VERIFIED"
+    assert protocol["overlaps"] == [
+        {"left": "development", "right": "confirmation", "overlapping_positions_per_source": 256},
+        {"left": "development", "right": "holdout", "overlapping_positions_per_source": 0},
+        {"left": "confirmation", "right": "holdout", "overlapping_positions_per_source": 0},
+    ]
     for relative in REQUIRED.values():
         path = tmp_path / relative
         path.parent.mkdir(parents=True, exist_ok=True)

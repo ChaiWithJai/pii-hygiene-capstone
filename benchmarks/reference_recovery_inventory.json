@@ -30,6 +30,8 @@
   "verification_method": "hf cache list --revisions; hf cache verify pinned revisions with and without --fail-on-missing-files; exact local artifact checks",
   "interpretation": "Base weights are present and existing cached files pass checksum verification. Full snapshots are incomplete. This does not establish that model loading works or recover trained adapters, corrected corpus, original membership or predictions.",
   "next_recovery_requirement": "Recover the corrected corpus construction and exact membership before any new training attempt. If original artifacts cannot be recovered, label any rebuilt corpus/training as a new reproduction attempt, not the original benchmark.",
+  "sampling_protocol_finding": "The notes describe three disjoint 512/source samples at skips 0, 256 and 768. Under identical order/eligibility, development and confirmation overlap by 256 eligible positions per source. Holdout is positionally separate, but document-key/template-group separation and actual original membership remain unverified.",
+  "session_search": "No pii-all-corrected match in local OpenCode part records, tool-output, log or shell files during this recovery check. This does not establish absence from other hosts or backups.",
   "downloaded": false,
   "trained": false,
   "original_benchmark_reproduced": false
