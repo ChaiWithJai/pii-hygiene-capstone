@@ -172,3 +172,33 @@ def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch):
     assert not app.error
     assert len(app.dataframe) == 2
     assert "NOT_VERIFIED" in app.warning[0].value
+
+
+def test_real_experiment_assembles_traceable_release_candidate(experiment):
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    from pii_workload.governance_plane.release import ReleaseTuple, verify_tuple
+    _, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "candidate", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    digest = prepare_candidate(workspace, store, simulation)
+    assert prepare_candidate(workspace, store, simulation) == digest
+    candidate = store.get(digest)
+    release = ReleaseTuple(**candidate["release_tuple"])
+    assert release.sha256 == candidate["release_sha256"]
+    assert all(f["result"] == "PASS" for f in verify_tuple(release, store))
+    evidence = store.get(release.evidence_sha256)
+    assert evidence["detector_evaluation_sha256"] == evaluation
+    assert evidence["policy_simulation_sha256"] == simulation
+    assert candidate["release_approval"] == "NOT_VERIFIED"
+    assert len(candidate["review_tasks"]) == 6
+    assert all(t["status"] == "OPEN" and t["release_sha256"] == release.sha256 for t in candidate["review_tasks"])
+
+
+def test_candidate_cannot_invent_missing_execution_identity(experiment):
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    _, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "candidate", bootstrap=20)
+    simulation = store.get(simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    del simulation["workload_release"]
+    with pytest.raises(ValueError, match="identity absent"):
+        prepare_candidate(workspace, store, store.put(simulation))

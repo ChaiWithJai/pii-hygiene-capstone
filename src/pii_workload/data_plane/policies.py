@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from pii_workload.data_plane.splits import verified_split_documents
+from pii_workload.runtime.provenance import workload_identity
 from pii_workload.workspace.manifest import content_hash, file_hash
 
 
@@ -70,7 +71,10 @@ def simulate_policy(workspace, store, evaluation_ref, policy_id):
     counts = {key: sum(row[key] for row in rows) for key in rows[0] if key != "document_key"}
     leakage = counts["residual_annotated_characters"] / counts["annotated_characters"] if counts["annotated_characters"] else None
     utility = counts["masked_unannotated_characters"] / counts["unannotated_characters"] if counts["unannotated_characters"] else None
+    workload = store.put({**expected, "kind": "workload", "schema_version": 1,
+                          **workload_identity("policy_simulation", {"policy_runner": __file__})})
     return store.put({**expected, "kind": "policy_simulation", "schema_version": 1,
+                      "workload_release": workload,
                       "metric_scope": "detector_plus_policy", "policy": policy,
                       "detector_evaluation_sha256": evaluation_ref,
                       "dataset_release": evaluation["dataset_release"],

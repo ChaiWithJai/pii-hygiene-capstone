@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier"])
+    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -61,6 +61,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "recommend":
+        from pii_workload.governance_plane.candidates import prepare_candidate
+        if not args.simulation or len(args.simulation) != 1:
+            parser.error("recommend requires exactly one --simulation")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = prepare_candidate(workspace, store, args.simulation[0])
+        print(json.dumps({"release_candidate_sha256": digest, "release_approval": "NOT_VERIFIED"}))
+        return 0
     if args.command in {"simulate", "frontier"}:
         from pii_workload.data_plane.policies import privacy_utility_frontier, simulate_policy
         workspace = Workspace.load(args.workspace)

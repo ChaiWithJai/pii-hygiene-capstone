@@ -39,6 +39,8 @@ pii-data-agent simulate --workspace path/to/workspace.json \
   --evaluation EVALUATION_SHA --policy mask_flagged_document
 pii-data-agent frontier --workspace path/to/workspace.json \
   --simulation SPAN_SIMULATION_SHA --simulation DOCUMENT_SIMULATION_SHA
+pii-data-agent recommend --workspace path/to/workspace.json \
+  --simulation CHOSEN_SIMULATION_SHA
 ```
 
 Declare the detector and policy entries returned by `detectors` and `policies` in
@@ -60,6 +62,13 @@ unannotated masking is not a downstream training-utility measurement. Zero-denom
 rates remain unknown. Neither a nondominated frontier point nor zero measured leakage
 authorizes release. These simulations preserve local inputs and do not export a
 redacted training dataset.
+
+`recommend` assembles the measured detector/policy artifacts and execution-source
+identities into a release compatibility tuple, then creates six immutable OPEN
+review obligations. It does not approve, export or certify the dataset. Missing
+execution identity prevents candidate creation; container identity and reviewer
+authentication remain explicitly unverified. A deterministic detector is labeled
+as an implementation artifact, not a trained checkpoint.
 
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
 (`PII_WORKSPACE_MANIFEST`) and a simulation/frontier hash

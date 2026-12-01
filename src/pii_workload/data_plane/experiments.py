@@ -5,6 +5,7 @@ from pathlib import Path
 from pii_workload.data_plane import evaluation
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.splits import verified_split_documents
+from pii_workload.runtime.provenance import workload_identity
 from pii_workload.workspace.manifest import Workspace, content_hash, file_hash, identifier
 
 
@@ -63,8 +64,13 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
               "workspace_manifest_sha256": workspace.manifest_sha256,
               "dataset_release": dataset_ref, "split_manifest_sha256": split_ref,
               "eval_run_id": eval_run_id, "metric_scope": "detector"}
+    workload = store.put({**common, "kind": "workload",
+                          **workload_identity("detector_evaluation", {
+                              "experiment_runner": __file__, "detector_and_metrics": evaluation.__file__
+                          })})
     predictions_ref = store.put({**common, "kind": "detector_predictions", "documents": results})
     return store.put({**common, "kind": "detector_evaluation", "detector": detector,
+                      "workload_release": workload,
                       "predictions_sha256": predictions_ref, "scored_partition": "test",
                       "documents_scored": len(results), "label_mapping": label_map,
                       "metrics": {"tp": total.tp, "fp": total.fp, "fn": total.fn,
