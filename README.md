@@ -11,6 +11,13 @@ The reference training and benchmark implementation lives in
 compatibility adapters. Moving those scripts does not claim that their original
 checkpoint benchmark has been reproduced.
 
+The PostgreSQL evaluation job is also an example adapter:
+`examples/post_training_privacy_filter/warehouse_evaluation.py`. The documented
+`python -m ml.evaluate_pii_detectors` entry point remains available. The installable
+detector/scoring core does not import the capstone database layer. Code-identity
+changes invalidate old detector registrations; do not rewrite historical manifests
+or claim new code reproduced their results without rerunning it.
+
 **Refactor in progress:** workspace ingestion, quarantine, frozen splits and bounded
 regex evaluation are implemented, alongside two bounded masking simulations and a
 same-input privacy–utility-proxy frontier. Agent-led experiment planning and
