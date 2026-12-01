@@ -10,7 +10,7 @@ def test_exit_and_measurement_scope_survive(tmp_path, monkeypatch):
     monkeypatch.setattr("scripts.profile_workload.git_identity", lambda root: {"code_sha": "test"})
     output = tmp_path / "attempt.jsonl"
     assert measure([sys.executable, "-c", "raise SystemExit(7)"], output, "before", tmp_path) == 7
-    start, finish = [json.loads(line) for line in output.read_text().splitlines()]
+    start, finish = (json.loads(line) for line in output.read_text().splitlines())
     assert start["status"] == "RUNNING"
     assert finish["status"] == "FAIL"
     assert finish["exit_code"] == 7

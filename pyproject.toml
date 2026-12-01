@@ -26,6 +26,9 @@ exclude = [".venv", "data", "dbt_pii_hygiene/target", "dbt_pii_hygiene/dbt_packa
 select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "app", "common", "examples", "ingestion", "ml", "pii_workload", "scripts"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
