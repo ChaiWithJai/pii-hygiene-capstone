@@ -372,6 +372,34 @@ def test_operator_plan_execution_preserves_evidence_and_separates_approval(exper
         assert all(task["status"] == "OPEN" for task in projected["review_tasks"])
         assert projected["execution_profile"]["stages"]
         assert "user@example.com" not in json.dumps(projected)
+        from pii_workload.governance_plane.disposition import record_disposition, reviewed_execution
+        task_id = review["review_tasks"][0]["task_id"]
+        execution_ref = output["execution_sha256"]
+        state = record_disposition(workspace, store, execution_ref, task_id, "ESCALATED", "Need <coverage> evidence")
+        assert record_disposition(workspace, store, execution_ref, task_id, "ESCALATED", "Need <coverage> evidence") == state
+        changed_path, _ = write_comparison_report(workspace, store, execution_ref, state_ref=state)
+        assert changed_path != report_path and report_path.read_text() == report_html
+        assert "Need &lt;coverage&gt; evidence" in changed_path.read_text()
+        assert "1 ESCALATED" in changed_path.read_text()
+        assert main(["review", "--workspace", str(path), "--execution", execution_ref,
+                     "--task", task_id, "--status", "ESCALATED", "--reason", "Need <coverage> evidence"]) == 0
+        cli_review = json.loads(capsys.readouterr().out)
+        assert cli_review["review_state_sha256"] == state
+        assert cli_review["report"] == str(changed_path)
+        assert all(t["status"] == "OPEN" for t in store.get(review_ref)["review_tasks"])
+        for status in ("APPROVED", "DISMISSED", "OPEN"):
+            next_state = record_disposition(workspace, store, execution_ref, task_id, status, "Local judgment", state_ref=state)
+            projection = reviewed_execution(workspace, store, execution_ref, next_state)
+            assert projection["review_tasks"][0]["status"] == status
+            assert projection["release_approval"] == "NOT_VERIFIED"
+        for bad_task, bad_status, bad_reason in (("unknown", "APPROVED", "reason"), (task_id, "SAFE", "reason"),
+                                                 (task_id, "APPROVED", " ")):
+            with pytest.raises(ValueError):
+                record_disposition(workspace, store, execution_ref, bad_task, bad_status, bad_reason)
+        forged = store.get(state)
+        forged["execution_sha256"] = "0" * 64
+        with pytest.raises(ValueError, match="does not belong"):
+            reviewed_execution(workspace, store, execution_ref, store.put(forged))
         review["review_tasks"][0]["status"] = "APPROVED"
         with pytest.raises(ValueError, match="differs"):
             review_artifact(path, store.put(review))

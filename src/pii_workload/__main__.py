@@ -42,7 +42,12 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["preview", "annotate", "init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["review", "preview", "annotate", "init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("--execution")
+    parser.add_argument("--review-state", help="Prior local decision snapshot; omit to start a separate review")
+    parser.add_argument("--task")
+    parser.add_argument("--status", choices=["OPEN", "APPROVED", "DISMISSED", "ESCALATED"])
+    parser.add_argument("--reason")
     parser.add_argument("--sample", type=Path, help="Private preparation sample.json for annotation")
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
@@ -150,6 +155,25 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "review":
+        from pii_workload.agent_plane.comparison_report import write_comparison_report
+        from pii_workload.governance_plane.disposition import record_disposition
+        if not args.execution or (any((args.task, args.status, args.reason)) and not all((args.task, args.status, args.reason))):
+            parser.error("review requires --execution; to record a decision supply --task, --status and --reason together")
+        try:
+            workspace = Workspace.load(args.workspace)
+            store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+            state = args.review_state
+            if args.task:
+                state = record_disposition(workspace, store, args.execution, args.task, args.status, args.reason,
+                                           state_ref=state)
+            path, review_ref = write_comparison_report(workspace, store, args.execution, state_ref=state)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.exit(2, f"Could not review execution: {error}\n")
+        print(json.dumps({"report": str(path), "review_sha256": review_ref, "review_state_sha256": state,
+                          "release_approval": "NOT_VERIFIED",
+                          "continuation": "Pass --review-state with this state hash to retain these decisions on the next command"}))
+        return 0
     if args.command == "research":
         from pii_workload.agent_plane.research import render_handoff, research_corpus
         if not args.proposal:

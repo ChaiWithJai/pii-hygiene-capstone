@@ -185,7 +185,22 @@ Successful `execute` output includes a `report` path. Open that private HTML pag
 to compare detector F1/error counts and confidence intervals alongside masking
 tradeoffs, OPEN review tasks and measured execution time. The report links to the
 underlying evidence and distinguishes detector performance from detector-plus-policy
-results. It does not save review decisions or approve a dataset release.
+results. To record an experiment-task decision locally, copy its task ID from the
+report and use the execution hash printed by `execute`:
+
+```bash
+pii-data-agent review --workspace my-corpus/workspace.json --execution EXECUTION_HASH \
+  --task TASK_ID --status ESCALATED --reason "Need annotation coverage evidence"
+```
+
+The command saves an immutable decision snapshot and prints an updated report.
+For the next decision, add `--review-state` with the returned state hash to retain
+earlier decisions. Omitting it starts a separate review snapshot, not an implicit
+merge. Status can be `APPROVED`, `DISMISSED`, `ESCALATED`, or `OPEN` to reopen.
+Decisions are local operator statements, not authenticated identities; approving
+a task never approves dataset release or turns unknown measurements into facts.
+Original evidence and previous reports remain unchanged. Reasons are stored
+locally, so avoid including sensitive text unnecessarily.
 
 After installing the development dependencies and `pip install -e .`, use:
 
