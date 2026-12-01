@@ -137,6 +137,26 @@ provider configuration and automatic context still require separate isolation wo
 Provider limits or CLI failures leave narrative review `UNAVAILABLE`; deterministic
 findings remain authoritative and the advisory pipeline continues.
 
+The persistent `hall-monitor` DeepSeek profile reviews delegation decisions,
+Bonsai patches, and parent corrections against the same canonical contracts.
+Invoke it at task handoff/review with explicitly selected **non-sensitive engineering
+evidence**, never raw corpus content:
+
+```bash
+PYTHONPATH=.:src python -m agent.hall_monitor --packet packet.json --store artifacts/hall-monitor
+```
+
+The packet contains `task` (text), `elapsed_minutes` (measured nonnegative number),
+`acceptance` (named PASS/FAIL/NOT_VERIFIED results), and `evidence` (named text excerpts).
+Every objection must cite a supplied evidence key and include a resolution criterion.
+Inputs, contracts, responses and review receipts are content-addressed; unavailable
+or malformed reviews never become approvals. The deterministic takeover flag is
+true at 30 minutes or later when fewer than half the acceptance checks pass.
+Supplied acceptance claims are not independently attested by this tool. This is
+an explicit orchestration command, not an automatic watcher or enforcement gate;
+the parent must invoke it and act on takeover flags. Empty objections are not
+approval. The tool-level isolation limitations above apply here too.
+
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;
 the pipeline can run with synthetic fixtures. Data and generated documents are intentionally
