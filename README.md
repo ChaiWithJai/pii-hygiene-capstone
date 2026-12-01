@@ -185,10 +185,16 @@ suggestions and guided workspace creation are not implemented yet.
 To prepare a real-corpus comparison without assembling intermediate artifact hashes:
 
 ```bash
-pii-data-agent research --workspace my-corpus/workspace.json --proposal experiments.json
+pii-data-agent research --workspace my-corpus/workspace.json --interactive
 ```
 
-The proposal is explicit JSON, for example:
+Choose displayed detector/policy pairs, a bounded bootstrap count and the question
+you want to answer. `PLAN` confirms preparation, not execution; `:q` cancels.
+Only implementations both declared in your workspace and matching the installed
+runtime are offered. The printed handoff still requires separate exact-plan approval.
+
+For repeatable noninteractive runs, replace `--interactive` with
+`--proposal experiments.json`. The proposal is explicit JSON, for example:
 
 ```json
 {"rationale":"Compare reference masking costs","experiments":[{"detector":"regex","policy":"mask_detected_spans","bootstrap":100}]}

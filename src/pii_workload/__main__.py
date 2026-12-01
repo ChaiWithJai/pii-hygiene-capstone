@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="With prepare --source, create a private sample and run local regex/span masking; no accuracy measurement")
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
     parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
-    parser.add_argument("--interactive", action="store_true", help="Guide init decisions and confirm before copying data")
+    parser.add_argument("--interactive", action="store_true", help="Guide init or research decisions before preparing a workspace or plan")
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -75,8 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
-    if args.interactive and args.command != "init":
-        parser.error("--interactive is supported only by init")
+    if args.interactive and args.command not in {"init", "research"}:
+        parser.error("--interactive is supported only by init or research")
     if args.annotations and args.command != "preview":
         parser.error("--annotations is supported only by preview")
     if args.join_tokens and not (args.command == "prepare" and args.source and args.text_field and args.directory):
@@ -187,12 +187,19 @@ def main(argv: list[str] | None = None) -> int:
                           "continuation": "Pass --review-state with this state hash to retain these decisions on the next command"}))
         return 0
     if args.command == "research":
-        from pii_workload.agent_plane.research import render_handoff, research_corpus
-        if not args.proposal:
-            parser.error("research requires --proposal with explicit bounded experiments")
-        if args.proposal.stat().st_size > 65536:
-            parser.error("proposal exceeds 64 KiB")
-        receipt, digest = research_corpus(args.workspace, json.loads(args.proposal.read_text()))
+        from pii_workload.agent_plane.research import collect_proposal, render_handoff, research_corpus
+        if bool(args.proposal) == args.interactive:
+            parser.error("research requires exactly one of --proposal or --interactive")
+        try:
+            if args.interactive:
+                proposal = collect_proposal(Workspace.load(args.workspace))
+            else:
+                if args.proposal.stat().st_size > 65536:
+                    parser.error("proposal exceeds 64 KiB")
+                proposal = json.loads(args.proposal.read_text())
+            receipt, digest = research_corpus(args.workspace, proposal)
+        except (OSError, ValueError, EOFError, KeyboardInterrupt) as error:
+            parser.exit(2, f"Could not prepare research: {error or 'Planning interrupted'}\n")
         print(render_handoff(args.workspace, receipt, digest))
         return 0 if receipt["status"] == "AWAITING_OPERATOR_EXECUTION" else 2
     if args.command == "prepare":

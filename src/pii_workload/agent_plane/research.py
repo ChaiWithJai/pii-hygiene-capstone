@@ -4,11 +4,61 @@ import json
 import shlex
 from time import perf_counter
 
-from pii_workload.agent_plane.plans import MAX_VALIDATION_DOCUMENTS, prepare_plan
+from pii_workload.agent_plane.plans import MAX_BOOTSTRAP, MAX_EXPERIMENTS, MAX_VALIDATION_DOCUMENTS, prepare_plan
 from pii_workload.data_plane.artifacts import ArtifactStore
+from pii_workload.data_plane.experiments import builtin_detectors
+from pii_workload.data_plane.policies import builtin_policies
 from pii_workload.data_plane.profiling import profile_corpus
 from pii_workload.data_plane.splits import freeze_split, verified_split_documents
 from pii_workload.workspace.manifest import Workspace, scoped_path
+
+
+def collect_proposal(workspace, *, ask=None, emit=print):
+    """Choose only installed, declared experiments; execution remains separate."""
+    ask = ask or input
+    detectors = [dict(d) for d in workspace.detectors if dict(d) in builtin_detectors()]
+    policies = [dict(p) for p in workspace.policies if dict(p) in builtin_policies()]
+    choices = [(d["id"], p["id"]) for d in detectors for p in policies]
+    if not choices:
+        raise ValueError("No declared detector/policy pair matches this installed runtime")
+    emit("Choose local baseline experiments on frozen validation data; this will not run them.")
+    emit("regex uses patterns; contextual adds a contextual lexicon. Neither is the trained Privacy Filter.")
+    emit("mask_detected_spans masks predictions; mask_flagged_document masks the entire text if anything is detected.")
+    for index, (detector, policy) in enumerate(choices, 1):
+        emit(f"{index}. {detector} / {policy}")
+
+    def answer(prompt):
+        value = ask(prompt).strip()
+        if value == ":q":
+            raise ValueError("Planning cancelled; no experiment started")
+        return value
+
+    while True:
+        selected = answer("Select numbers separated by commas (:q cancels): ").split(",")
+        try:
+            indices = [int(v.strip()) - 1 for v in selected]
+        except ValueError:
+            emit("Use the displayed numbers only.")
+            continue
+        if not 1 <= len(indices) <= MAX_EXPERIMENTS or len(set(indices)) != len(indices) or any(i < 0 or i >= len(choices) for i in indices):
+            emit("Choose distinct displayed numbers within the experiment budget.")
+            continue
+        break
+    while True:
+        value = answer(f"Bootstrap repetitions [20..{MAX_BOOTSTRAP}; more repetitions cost more time]: ")
+        if value.isdigit() and 20 <= int(value) <= MAX_BOOTSTRAP:
+            bootstrap = int(value)
+            break
+        emit("Enter a whole number within the displayed range.")
+    rationale = answer("What question should this comparison answer? ")
+    if not 1 <= len(rationale) <= 4000:
+        raise ValueError("A nonblank rationale of at most 4,000 characters is required")
+    proposal = {"rationale": rationale, "experiments": [
+        {"detector": choices[i][0], "policy": choices[i][1], "bootstrap": bootstrap} for i in indices]}
+    emit(json.dumps(proposal, indent=2))
+    if answer("Type PLAN to validate data and prepare this plan without executing it: ") != "PLAN":
+        raise ValueError("Plan not confirmed; no experiment started")
+    return proposal
 
 
 def research_corpus(path, proposal):

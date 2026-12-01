@@ -56,6 +56,33 @@ def test_workspace_evaluation_consumes_exact_frozen_test_members(experiment):
     assert "user@example.com" not in json.dumps(predictions)
 
 
+def test_guided_research_prepares_but_does_not_execute(experiment, monkeypatch, capsys):
+    path, _, store, _, _ = experiment
+    answers = iter(["1,1", "0", "1,2", "19", "20", "Compare masking cost", "PLAN"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    from pii_workload.agent_plane import execution
+    monkeypatch.setattr(execution, "execute_plan", lambda *a, **k: pytest.fail("planning must not execute"))
+    assert main(["research", "--workspace", str(path), "--interactive"]) == 0
+    output = capsys.readouterr().out
+    assert "AWAITING_OPERATOR_EXECUTION" in output
+    assert "--approve-plan" in output
+    artifacts = [json.loads(p.read_text()) for p in store.root.glob("*/*") if p.is_file()]
+    plan = next(a for a in artifacts if a.get("kind") == "experiment_plan")
+    assert len(plan["experiments"]) == 2
+    assert all(e["bootstrap"] == 20 for e in plan["experiments"])
+    assert plan["scored_partition"] == "validation"
+
+
+def test_guided_research_cancel_writes_no_plan(experiment, monkeypatch):
+    path, _, store, _, _ = experiment
+    before = set(store.root.glob("*/*"))
+    monkeypatch.setattr("builtins.input", lambda _: ":q")
+    with pytest.raises(SystemExit) as error:
+        main(["research", "--workspace", str(path), "--interactive"])
+    assert error.value.code == 2
+    assert set(store.root.glob("*/*")) == before
+
+
 def test_detector_hash_and_registry_are_enforced(experiment):
     _, workspace, store, dataset, split = experiment
     with pytest.raises(ValueError, match="declared"):
