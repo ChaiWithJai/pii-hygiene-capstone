@@ -4,15 +4,28 @@ import html
 import json
 import os
 import shlex
+import tempfile
+from pathlib import Path
 
 from pii_workload.data_plane.discovery import discover
 
 
 def _write_private(path, content):
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
-        stream.write(content)
-        stream.flush()
-        os.fsync(stream.fileno())
+    """Publish complete private bytes atomically, never replacing a prior file."""
+    descriptor, pending = tempfile.mkstemp(dir=path.parent, prefix=".pending-")
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content.encode("utf-8"))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(pending, path)
+        directory_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        Path(pending).unlink(missing_ok=True)
 
 
 def prepare_sample(source, text_field, directory):

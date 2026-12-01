@@ -56,3 +56,14 @@ def test_bad_field_does_not_create_review_directory(tmp_path, field):
     with pytest.raises(ValueError):
         prepare_sample(source, field, target)
     assert not target.exists()
+
+
+def test_private_publication_never_overwrites_and_uses_utf8(tmp_path):
+    from pii_workload.agent_plane.sample_review import _write_private
+    path = tmp_path / "revision.json"
+    _write_private(path, "é")
+    assert path.read_bytes() == "é".encode()
+    with pytest.raises(FileExistsError):
+        _write_private(path, "replacement")
+    assert path.read_bytes() == "é".encode()
+    assert not list(tmp_path.glob(".pending-*"))

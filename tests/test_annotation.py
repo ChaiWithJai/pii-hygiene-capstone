@@ -95,3 +95,21 @@ def test_terminal_controls_are_not_executed(tmp_path):
     annotate(tmp_path / "review/sample.json", tmp_path / "notes", ask=lambda _: "q", emit=output.append)
     assert "\u001b" not in "\n".join(output)
     assert "\\x1b" in "\n".join(output)
+
+
+def test_failed_revision_publication_preserves_resumable_history(tmp_path, monkeypatch):
+    import os
+    _, path, directory = sample(tmp_path)
+    run(path, directory, ["q"])
+    before = (directory / "revision-000000.json").read_bytes()
+    original_link = os.link
+    def fail_publish(source, target):
+        raise OSError("simulated publication failure")
+    monkeypatch.setattr(os, "link", fail_publish)
+    with pytest.raises(OSError, match="publication failure"):
+        run(path, directory, ["uncertain"])
+    assert (directory / "revision-000000.json").read_bytes() == before
+    assert not (directory / "revision-000001.json").exists()
+    assert not list(directory.glob(".pending-*"))
+    monkeypatch.setattr(os, "link", original_link)
+    assert run(path, directory, ["q"])["records"][0]["status"] == "NOT_REVIEWED"
