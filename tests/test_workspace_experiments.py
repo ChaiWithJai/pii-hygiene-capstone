@@ -222,3 +222,42 @@ def test_candidate_cannot_invent_missing_execution_identity(experiment):
     del simulation["workload_release"]
     with pytest.raises(ValueError, match="identity absent"):
         prepare_candidate(workspace, store, store.put(simulation))
+
+
+@pytest.mark.parametrize("edge", ["model", "policy", "workload", "evaluation"])
+def test_release_rejects_coherently_rehashed_wrapper_forgery(experiment, edge):
+    from dataclasses import replace
+
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    from pii_workload.governance_plane.release import ReleaseTuple, verify_tuple
+    _, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "bindings", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    release = ReleaseTuple(**store.get(prepare_candidate(workspace, store, simulation))["release_tuple"])
+    evidence = store.get(release.evidence_sha256)
+    if edge == "evaluation":
+        altered = store.get(evaluation)
+        altered["eval_run_id"] = "other"
+        evidence["detector_evaluation_sha256"] = store.put(altered)
+    else:
+        field = edge + "_release"
+        altered = store.get(getattr(release, field))
+        if edge == "model":
+            altered["detector"]["id"] = "invented"
+        elif edge == "policy":
+            altered["definition"]["id"] = "invented"
+        else:
+            altered["components"]["policy"] = altered["components"]["detector"]
+        digest = store.put(altered)
+        release = replace(release, **{field: digest})
+        evidence[field] = digest
+        if edge == "model":
+            policy = store.get(release.policy_release)
+            policy["model_release"] = digest
+            policy_ref = store.put(policy)
+            release = replace(release, policy_release=policy_ref)
+            evidence["policy_release"] = policy_ref
+    release = replace(release, evidence_sha256=store.put(evidence))
+    findings = {f["requirement_id"]: f["result"] for f in verify_tuple(release, store, workspace=workspace)}
+    assert findings["RELEASE-EVIDENCE-BINDING"] == "PASS"
+    assert findings["RELEASE-MEASURED-EXPERIMENT"] == "FAIL"

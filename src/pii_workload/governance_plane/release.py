@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.splits import verified_split_documents
+from pii_workload.governance_plane.evidence_graph import inspect_artifact
 from pii_workload.workspace.manifest import (
     SHA256,
     Workspace,
@@ -118,6 +119,46 @@ def verify_tuple(release: ReleaseTuple, store: ArtifactStore, *, workspace: Work
         result, explanation = "FAIL", f"invalid split membership: {error}"
     findings.append({"requirement_id": "RELEASE-SPLIT-MEMBERSHIP", "result": result,
                      "evidence_ref": release.split_manifest_sha256, "explanation": explanation})
+    result, explanation = "NOT_VERIFIED", "loaded workspace and measured experiment graph required"
+    if manifest_result == "PASS":
+        try:
+            evidence = store.get(release.evidence_sha256)
+            simulation_ref = evidence.get("policy_simulation_sha256")
+            evaluation_ref = evidence.get("detector_evaluation_sha256")
+            if not simulation_ref or not evaluation_ref:
+                raise LookupError("measured experiment references absent")
+            inspect_artifact(workspace, store, simulation_ref)
+            simulation, evaluation = store.get(simulation_ref), store.get(evaluation_ref)
+            model, policy = store.get(release.model_release), store.get(release.policy_release)
+            workload = store.get(release.workload_release)
+            checks = [
+                simulation["detector_evaluation_sha256"] == evaluation_ref,
+                evaluation["dataset_release"] == release.dataset_release,
+                evaluation["split_manifest_sha256"] == release.split_manifest_sha256,
+                evaluation["eval_run_id"] == release.eval_run_id,
+                model["detector"] == evaluation["detector"],
+                policy["definition"] == simulation["policy"],
+                policy["simulation_sha256"] == simulation_ref,
+                workload["components"] == {"detector": evaluation["workload_release"],
+                                           "policy": simulation["workload_release"]},
+            ]
+            for digest in workload["components"].values():
+                component = store.get(digest)
+                checks.append(component.get("kind") == "workload"
+                              and component.get("workspace_id") == release.workspace_id
+                              and component.get("workspace_manifest_sha256") == release.workspace_manifest_sha256
+                              and bool(component.get("source_sha256")))
+            if not all(checks):
+                raise ValueError("experiment, registry or workload binding mismatch")
+            result, explanation = "PASS", "measured experiment and component workload edges verified; detector not rerun"
+        except FileNotFoundError:
+            explanation = "measured experiment artifact absent"
+        except (KeyError, ValueError, TypeError, AttributeError) as error:
+            result, explanation = "FAIL", f"invalid measured experiment graph: {error}"
+        except LookupError as error:
+            explanation = str(error)
+    findings.append({"requirement_id": "RELEASE-MEASURED-EXPERIMENT", "result": result,
+                     "evidence_ref": release.evidence_sha256, "explanation": explanation})
     return findings
 
 

@@ -46,9 +46,12 @@ def release(tmp_path):
 
 def test_complete_integrity_graph_is_not_approval(release):
     candidate, store, workspace = release
-    assert all(f["result"] == "PASS" for f in verify_tuple(candidate, store, workspace=workspace))
+    findings = verify_tuple(candidate, store, workspace=workspace)
+    assert findings[-1]["requirement_id"] == "RELEASE-MEASURED-EXPERIMENT"
+    assert findings[-1]["result"] == "NOT_VERIFIED"
+    assert all(f["result"] == "PASS" for f in findings[:-1])
     result = review_readiness(candidate, store, [], workspace=workspace)
-    assert result["status"] == "ELIGIBLE_FOR_REVIEW"
+    assert result["status"] == "NOT_VERIFIED"
     assert result["human_approval"] == "NOT_VERIFIED"
     assert result["queue_completeness"] == "NOT_VERIFIED"
 
@@ -72,7 +75,9 @@ def test_missing_artifact_is_not_success(release):
 def test_human_task_states(release, status, expected):
     candidate, store, workspace = release
     tasks = [{"id": "task1", "workspace_id": "one", "release_sha256": candidate.sha256, "status": status}]
-    assert review_readiness(candidate, store, tasks, workspace=workspace)["status"] == expected
+    readiness = review_readiness(candidate, store, tasks, workspace=workspace)
+    assert readiness["status"] == "NOT_VERIFIED"  # Synthetic envelopes lack measured evidence.
+    assert readiness["findings"][-1]["result"] == ("PASS" if expected == "ELIGIBLE_FOR_REVIEW" else "NOT_VERIFIED")
     tasks[0]["workspace_id"] = "two"
     assert review_readiness(candidate, store, tasks, workspace=workspace)["status"] == "NOT_VERIFIED"
 
