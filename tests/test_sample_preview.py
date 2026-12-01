@@ -8,8 +8,45 @@ import stat
 import pytest
 
 from pii_workload.__main__ import main
+from pii_workload.agent_plane.annotation import annotate
 from pii_workload.agent_plane.preview import preview_sample
 from pii_workload.agent_plane.sample_review import prepare_sample
+
+
+def test_preview_consumes_verified_drafts_without_scoring_or_mutating(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text(json.dumps({"body": "Mira: sam@example.com"}))
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample = tmp_path / "sample/sample.json"
+    history = tmp_path / "annotations"
+    answers = iter(["mark", "Mira", "PERSON", "mark", "sam@example.com", "EMAIL", "done", "<names and emails>"])
+    annotate(sample, history, ask=lambda _: next(answers), emit=lambda _: None)
+    before = {p.name: p.read_bytes() for p in history.iterdir()}
+    preview_sample(sample, tmp_path / "preview", "regex", "mask_detected_spans", annotations=history)
+    receipt = json.loads((tmp_path / "preview/preview.json").read_text())
+    draft = receipt["results"][0]["annotation_draft"]
+    assert draft["status"] == "REVIEWED"
+    assert [m["masked_characters"] for m in draft["marks"]] == [0, len("sam@example.com")]
+    assert receipt["accuracy"] == "NOT_MEASURED" and receipt["evaluation_eligible"] is False
+    assert receipt["annotation_revision_sha256"] == hashlib.sha256(before[sorted(before)[-1]]).hexdigest()
+    assert before == {p.name: p.read_bytes() for p in history.iterdir()}
+    assert "&lt;names and emails&gt;" in (tmp_path / "preview/review.html").read_text()
+    missing = tmp_path / "missing-history"
+    with pytest.raises(ValueError, match="does not exist"):
+        preview_sample(sample, tmp_path / "failed", "regex", "mask_detected_spans", annotations=missing)
+    assert not missing.exists() and not (tmp_path / "failed").exists()
+
+
+def test_preview_keeps_uncertain_annotations_unknown(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('{"body":"Mira"}')
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample, history = tmp_path / "sample/sample.json", tmp_path / "annotations"
+    annotate(sample, history, ask=lambda _: "uncertain", emit=lambda _: None)
+    preview_sample(sample, tmp_path / "preview", "regex", "mask_detected_spans", annotations=history)
+    receipt = json.loads((tmp_path / "preview/preview.json").read_text())
+    assert receipt["results"][0]["annotation_draft"] == {"status": "UNCERTAIN", "scope": None, "marks": []}
+    assert receipt["accuracy"] == "NOT_MEASURED"
 
 
 def test_csv_first_action_runs_preview_without_annotation(tmp_path):

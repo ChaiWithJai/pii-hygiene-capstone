@@ -49,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", choices=["OPEN", "APPROVED", "DISMISSED", "ESCALATED"])
     parser.add_argument("--reason")
     parser.add_argument("--sample", type=Path, help="Private preparation sample.json for annotation")
+    parser.add_argument("--annotations", type=Path, help="Saved annotation revision directory for preview inspection only")
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
@@ -73,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.annotations and args.command != "preview":
+        parser.error("--annotations is supported only by preview")
     if args.join_tokens and not (args.command == "prepare" and args.source and args.text_field and args.directory):
         parser.error("--join-tokens requires prepare --source, --text-field and --directory")
     if args.preview and not (args.command == "prepare" and args.source and args.text_field and args.directory):
@@ -82,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         if not all((args.sample, args.directory, args.detector, args.policy)):
             parser.error("preview requires --sample, --directory, --detector and --policy")
         try:
-            report = preview_sample(args.sample, args.directory, args.detector, args.policy)
+            report = preview_sample(args.sample, args.directory, args.detector, args.policy, annotations=args.annotations)
         except (OSError, ValueError, TypeError) as error:
             parser.exit(2, f"Could not preview: {error}\n")
         print(f"Inspect your private masking preview: {report}\nExploratory examples only; accuracy NOT_MEASURED.")

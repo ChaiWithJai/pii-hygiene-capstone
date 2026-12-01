@@ -11,7 +11,7 @@ from pii_workload.data_plane.experiments import builtin_detectors
 from pii_workload.data_plane.policies import builtin_policies
 
 
-def preview_sample(sample_path, directory, detector_id, policy_id):
+def preview_sample(sample_path, directory, detector_id, policy_id, *, annotations=None):
     started = perf_counter()
     detectors = {entry["id"]: entry for entry in builtin_detectors()}
     policies = {entry["id"]: entry for entry in builtin_policies()}
@@ -36,6 +36,11 @@ def preview_sample(sample_path, directory, detector_id, policy_id):
             raise ValueError("Sample text identity mismatch")
     if directory.exists():
         raise FileExistsError("Choose a new preview directory; prior results are never replaced")
+    drafts, annotation_ref = None, None
+    if annotations is not None:
+        from pii_workload.agent_plane.annotation import load_draft
+        state, _, annotation_ref, _ = load_draft(sample_path, annotations)
+        drafts = state["records"]
     texts = [row["text"] for row in rows]
     if detector_id == "regex":
         predictions, _ = evaluation.run_regex_detector(texts)
@@ -54,17 +59,29 @@ def preview_sample(sample_path, directory, detector_id, policy_id):
         result = {"text_sha256": row["text_sha256"], "record_number": row.get("record_number"),
                   "predictions": [{"start": s.start, "end": s.end, "label": s.label} for s in spans],
                   "masked_characters": len(covered), "total_characters": len(row["text"]), "preview_text": masked}
+        draft_html = ''
+        if drafts is not None:
+            draft = drafts[index - 1]
+            marks = [{**mark, "masked_characters": sum(i in covered for i in range(mark["start"], mark["end"]))}
+                     for mark in draft["spans"]]
+            result["annotation_draft"] = {"status": draft["status"], "scope": draft["scope"], "marks": marks}
+            draft_html = ('<h3>Your annotation draft</h3><p>' + html.escape(draft['status'])
+                          + ' — scope: ' + html.escape(str(draft['scope'])) + '</p><pre>'
+                          + html.escape(json.dumps(marks, indent=2)) + '</pre><p>Masked-character counts describe policy coverage '
+                          'of your marks, not detector label accuracy. Unmarked text is not assumed safe.</p>')
         results.append(result)
         cards.append(f'<section><h2>Example {index}: {len(spans)} predicted spans; {len(covered)} characters masked</h2>'
                      '<h3>Original</h3><pre>' + html.escape(row["text"]) + '</pre><h3>Policy preview</h3><pre>'
                      + html.escape(masked) + '</pre><details><summary>Predicted offsets and labels</summary><pre>'
-                     + html.escape(json.dumps(result["predictions"], indent=2)) + '</pre></details></section>')
+                     + html.escape(json.dumps(result["predictions"], indent=2)) + '</pre></details>' + draft_html + '</section>')
     receipt = {"schema_version": 1, "kind": "sample_diagnostic_preview",
                "sample_sha256": hashlib.sha256(raw).hexdigest(), "selection": sample.get("sample_method"),
                "detector": detectors[detector_id], "policy": policies[policy_id], "results": results,
                "accuracy": "NOT_MEASURED", "release_approval": "NOT_VERIFIED", "evaluation_eligible": False,
                "elapsed_seconds": perf_counter() - started,
                "timing_scope": "sample loading through predictions and rendering; excludes file publication and human inspection"}
+    if annotation_ref:
+        receipt["annotation_revision_sha256"] = annotation_ref
     page = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">'
@@ -75,7 +92,9 @@ def preview_sample(sample_path, directory, detector_id, policy_id):
             'Deterministic baseline, not the trained Privacy Filter.</p>'
             '<p>Look for missed sensitive text and useful text removed unnecessarily. A blank detection is not a clean bill of health. '
             'This length-selected convenience sample provides examples, not corpus accuracy, privacy assurance or release approval. '
-            'No ground-truth annotations were created and no source data was changed. Prior annotation drafts are not compared by this preview.</p>'
+            'No ground-truth annotations were created and no source data was changed. '
+            + ('Saved annotation drafts are shown for inspection only; no F1 or corpus recall is computed.</p>' if drafts is not None
+               else 'Prior annotation drafts are not compared by this preview.</p>')
             + ''.join(cards) + '<h2>Next decision</h2><p>Annotate genuinely sensitive misses in your annotation session. '
             'Do not label useful, unnecessarily masked text as sensitive; the current annotation UI does not save unwanted-masking observations. '
             'To inspect alternatives, rerun preview with detector regex or contextual and policy mask_detected_spans or mask_flagged_document, using a new directory. '

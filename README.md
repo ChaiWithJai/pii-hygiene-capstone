@@ -96,6 +96,19 @@ raw text again. Keep the original sample unchanged. These are human annotation
 drafts, not automatically accepted labels: taxonomy mapping and an evaluation-data
 export remain unimplemented. Do not use this length-selected sample as a benchmark.
 
+To see how masking treats your saved marks, add the revision directory to a new preview:
+
+```bash
+pii-data-agent preview --sample corpus-review/sample.json --annotations corpus-review/annotations \
+  --detector regex --policy mask_detected_spans --directory corpus-review/annotated-preview
+```
+
+The report shows each draft's status, review scope and how many characters of each
+mark the policy masked. It verifies the sample identity and revision chain, and
+records the exact revision hash without changing the drafts. Unknown or skipped
+examples remain unknown; unmarked text is not assumed safe. This is a diagnostic
+comparison against your marks, not detector label accuracy, F1 or corpus recall.
+
 After inspecting examples, the explicit workspace flow below supports reproducible
 evaluations. Guided transition from inspection to a confirmed workspace remains
 unfinished; no labels or risk thresholds are inferred.

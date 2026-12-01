@@ -6,7 +6,7 @@ import json
 from pii_workload.agent_plane.sample_review import _write_private
 
 
-def annotate(sample_path, directory, *, ask=input, emit=print):
+def load_draft(sample_path, directory, *, create=False):
     raw = sample_path.read_bytes()
     sample_hash = hashlib.sha256(raw).hexdigest()
     sample = json.loads(raw)
@@ -29,10 +29,15 @@ def annotate(sample_path, directory, *, ask=input, emit=print):
              "evaluation_eligible": False, "selection": sample.get("sample_method"),
              "records": [{"text_sha256": row["text_sha256"], "record_number": row["record_number"],
                           "status": "NOT_REVIEWED", "scope": None, "spans": []} for row in rows]}
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if create:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    elif not directory.is_dir():
+        raise ValueError("Annotation history directory does not exist")
     if directory.is_symlink():
         raise ValueError("Annotation directory must not be a symlink")
     revisions = sorted(directory.glob("revision-*.json"))
+    if not revisions and not create:
+        raise ValueError("No saved annotation revisions")
     if not revisions and any(directory.iterdir()):
         raise ValueError("Choose an empty annotation directory")
     previous = None
@@ -66,7 +71,11 @@ def annotate(sample_path, directory, *, ask=input, emit=print):
                     or not 0 <= span["start"] < span["end"] <= len(row["text"])
                     or not isinstance(span.get("label"), str) or not span["label"].strip()):
                 raise ValueError("Invalid annotation span")
-    sequence = len(revisions)
+    return state, rows, previous, len(revisions)
+
+
+def annotate(sample_path, directory, *, ask=input, emit=print):
+    state, rows, previous, sequence = load_draft(sample_path, directory, create=True)
 
     def save():
         nonlocal previous, sequence
@@ -76,7 +85,7 @@ def annotate(sample_path, directory, *, ask=input, emit=print):
         previous = hashlib.sha256(payload.encode()).hexdigest()
         sequence += 1
 
-    if not revisions:
+    if not sequence:
         save()
     emit("Private annotation draft. Labels are your proposals, not dataset approval. q saves and quits.")
     try:
