@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import shlex
 from pathlib import Path
 
 from pii_workload.data_plane.artifacts import ArtifactStore
@@ -44,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
     parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
     parser.add_argument("--workspace", type=Path)
@@ -66,8 +68,20 @@ def main(argv: list[str] | None = None) -> int:
         from pii_workload.data_plane.discovery import discover, render_discovery
         if args.workspace:
             parser.error("prepare accepts either --source for discovery or --workspace for contract checks")
+        if bool(args.text_field) != bool(args.directory):
+            parser.error("For a private sample, supply both --text-field and --directory (new folder)")
         try:
-            print(render_discovery(discover(args.source)))
+            if args.text_field:
+                from pii_workload.agent_plane.sample_review import prepare_sample
+                path = prepare_sample(args.source, args.text_field, args.directory)
+                print(f"Open your private review sample: {path}\nContains raw text; do not publish this folder. No labels created.")
+            else:
+                report = discover(args.source)
+                print(render_discovery(report))
+                if report["text_candidates"]:
+                    print("\nIf the leading field is correct, create a private review sample with:\n" + shlex.join([
+                        "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
+                        "--text-field", report["text_candidates"][0], "--directory", "corpus-review"]))
         except (OSError, ValueError, UnicodeError, csv.Error) as error:
             parser.exit(2, f"Could not prepare this source: {error}\n")
         return 0

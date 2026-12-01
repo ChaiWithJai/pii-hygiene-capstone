@@ -1,0 +1,57 @@
+"""Private human-readable inspection, not annotation or release authorization."""
+
+import html
+import json
+import os
+
+from pii_workload.data_plane.discovery import discover
+
+
+def _write_private(path, content):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
+        stream.write(content)
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def prepare_sample(source, text_field, directory):
+    report = discover(source, text_field=text_field)
+    if not report["review_sample"]:
+        raise ValueError("Selected field contains no nonblank strings in this scan; choose another field.")
+    directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    measurements = {key: report[key] for key in ("records_scanned", "malformed_records", "duplicate_records", "sample_limited")}
+    measurements["selected_field"] = next(field for field in report["fields"] if field["name"] == text_field)
+    cards = []
+    for item in report["review_sample"]:
+        text = item["text"]
+        excerpt = text[:4000]
+        note = " — excerpt truncated; full text in sample.json" if len(text) > 4000 else ""
+        cards.append(f"<section><h2>Record {item['record_number']}{note}</h2>"
+                     f"<pre>{html.escape(excerpt)}</pre><p>Annotation status: NOT_REVIEWED</p></section>")
+    page = (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">'
+        '<title>Review your corpus</title><style>body{font:17px system-ui;max-width:850px;margin:3rem auto;padding:0 1rem;line-height:1.6}'
+        'section{border-top:1px solid #ccc;margin-top:2rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:#f3f4f6;padding:1rem}'
+        'h1,h2{line-height:1.2}small{color:#444}</style></head><body>'
+        '<h1>Review your training text</h1>'
+        '<p><strong>Private local sample: may contain sensitive data. Do not publish this folder.</strong></p>'
+        f'<p>Selected field: <strong>{html.escape(text_field)}</strong>. '
+        f'{len(report["review_sample"])} distinct examples from {report["records_scanned"]} scanned records.</p>'
+        '<p>Length-diverse examples, not random or an evaluation set. Check whether these are the texts you intended.</p>'
+        + ''.join(cards)
+        +
+        '<h2>What to decide</h2><ol><li>Does this field contain the intended training text, rather than identifiers or metadata?</li>'
+        '<li>Which sensitive information would need annotation or removal for your intended use?</li>'
+        '<li>Do blanks, repeated templates or formatting problems require a separate preparation step?</li></ol>'
+        '<p>If the field is wrong, repeat preparation with a different field and a new output directory. '
+        'If it is right, use these examples to define annotation needs before measuring detector quality. '
+        'This page does not save decisions or create labels.</p>'
+        + '<details><summary>Measured first look</summary><pre>' + html.escape(json.dumps(measurements, indent=2)) + '</pre></details>'
+        '<p>No source rows were changed, no experiment started and nothing was sent to a model. '
+        'Training suitability and release approval remain unverified.</p></body></html>'
+    )
+    _write_private(directory / "sample.json", json.dumps(report, indent=2))
+    _write_private(directory / "review.html", page)
+    return directory.resolve() / "review.html"

@@ -34,9 +34,22 @@ nothing. Field suggestions are heuristics, not accepted mappings; numeric IDs or
 long codes can be mistaken for text. Nested text is not flattened automatically.
 This is corpus discovery, not PII detection or an accuracy measurement.
 
-After inspecting the corpus, the explicit workspace flow below supports reproducible
-evaluations. Guided transition from discovery to a confirmed workspace remains
-unfinished; the first-look command does not invent labels or risk thresholds.
+The first-look output suggests a ready-to-copy command after you confirm the text
+field, for example:
+
+```bash
+pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review
+```
+
+Open `corpus-review/review.html` to inspect up to 12 distinct examples spread across
+observed text lengths. This explicitly creates a local copy of raw text: keep the
+folder private. Files have owner-only permissions; existing directories are not
+overwritten. The sample is not random or representative and must not be used as
+an evaluation set. The page does not save decisions or invent labels.
+
+After inspecting examples, the explicit workspace flow below supports reproducible
+evaluations. Guided transition from inspection to a confirmed workspace remains
+unfinished; no labels or risk thresholds are inferred.
 
 ## Try a complete synthetic example
 
