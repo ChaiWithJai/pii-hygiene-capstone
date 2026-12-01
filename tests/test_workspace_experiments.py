@@ -1,0 +1,71 @@
+import hashlib
+import json
+
+import pytest
+
+from pii_workload.__main__ import ingest, main
+from pii_workload.data_plane.artifacts import ArtifactStore
+from pii_workload.data_plane.experiments import builtin_detectors, evaluate_workspace
+from pii_workload.data_plane.splits import freeze_split
+from pii_workload.workspace.manifest import Workspace
+
+
+@pytest.fixture
+def experiment(tmp_path):
+    records = []
+    for index in range(100):
+        text = f"Fixture {index}: user@example.com"
+        records.append({"id": str(index), "text": text,
+                        "spans": [{"start": text.index("user"), "end": len(text), "label": "email"}]})
+    source = "\n".join(json.dumps(record) for record in records).encode()
+    (tmp_path / "source.jsonl").write_bytes(source)
+    payload = {"schema_version": 1, "workspace_id": "fixture", "intended_use": "synthetic testing",
+               "human_approval_required": True, "sources": [{"id": "fixture", "path": "source.jsonl",
+               "format": "jsonl", "sha256": hashlib.sha256(source).hexdigest(), "rights": "synthetic",
+               "fields": {"id": "id", "text": "text", "spans": "spans"}}],
+               "taxonomy": {"email": "Email"}, "detectors": builtin_detectors(), "policies": [],
+               "risk": {"max_leakage_rate": 0.01, "max_utility_loss": 0.3, "max_quarantine_rate": 0.05}}
+    path = tmp_path / "workspace.json"
+    path.write_text(json.dumps(payload))
+    dataset = ingest(path)["dataset_release"]
+    workspace = Workspace.load(path)
+    store = ArtifactStore(tmp_path / ".pii/artifacts")
+    split = freeze_split(workspace, store, dataset)
+    return path, workspace, store, dataset, split
+
+
+def test_workspace_evaluation_consumes_exact_frozen_test_members(experiment):
+    _, workspace, store, dataset, split = experiment
+    digest = evaluate_workspace(workspace, store, dataset, split, "regex", "run", bootstrap=20)
+    assert evaluate_workspace(workspace, store, dataset, split, "regex", "run", bootstrap=20) == digest
+    result = store.get(digest)
+    predictions = store.get(result["predictions_sha256"])
+    expected = {m["document_key"] for m in store.get(split)["members"] if m["partition"] == "test"}
+    assert expected
+    assert {doc["document_key"] for doc in predictions["documents"]} == expected
+    assert result["split_manifest_sha256"] == split
+    assert result["dataset_release"] == dataset
+    assert result["metric_scope"] == "detector"
+    assert result["metrics"]["f1"] == 1.0
+    assert result["release_approval"] == "NOT_VERIFIED"
+    assert "user@example.com" not in json.dumps(predictions)
+
+
+def test_detector_hash_and_registry_are_enforced(experiment):
+    _, workspace, store, dataset, split = experiment
+    with pytest.raises(ValueError, match="declared"):
+        evaluate_workspace(workspace, store, dataset, split, "unknown", "run")
+    # A frozen Workspace cannot be modified; corrupt the runtime identity lookup instead.
+    from unittest.mock import patch
+    with patch("pii_workload.data_plane.experiments.builtin_detectors", return_value=[{
+        **builtin_detectors()[0], "sha256": "0" * 64
+    }]), pytest.raises(ValueError, match="hash mismatch"):
+        evaluate_workspace(workspace, store, dataset, split, "regex", "run")
+
+
+def test_workspace_evaluate_cli(experiment, capsys):
+    path, _, _, dataset, split = experiment
+    assert main(["evaluate", "--workspace", str(path), "--dataset-release", dataset,
+                 "--split-manifest", split, "--detector", "regex", "--eval-run-id", "cli",
+                 "--bootstrap", "20"]) == 0
+    assert len(json.loads(capsys.readouterr().out)["evaluation_sha256"]) == 64

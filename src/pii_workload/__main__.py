@@ -40,10 +40,30 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "ingest", "split"])
-    parser.add_argument("--workspace", type=Path, required=True)
+    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors"])
+    parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
+    parser.add_argument("--split-manifest")
+    parser.add_argument("--detector")
+    parser.add_argument("--eval-run-id")
+    parser.add_argument("--bootstrap", type=int, default=1000)
     args = parser.parse_args(argv)
+    if args.command == "detectors":
+        from pii_workload.data_plane.experiments import builtin_detectors
+        print(json.dumps(builtin_detectors()))
+        return 0
+    if not args.workspace:
+        parser.error("--workspace is required")
+    if args.command == "evaluate":
+        from pii_workload.data_plane.experiments import evaluate_workspace
+        if not all((args.dataset_release, args.split_manifest, args.detector, args.eval_run_id)):
+            parser.error("evaluate requires dataset-release, split-manifest, detector and eval-run-id")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = evaluate_workspace(workspace, store, args.dataset_release, args.split_manifest,
+                                    args.detector, args.eval_run_id, bootstrap=args.bootstrap)
+        print(json.dumps({"evaluation_sha256": digest, "release_approval": "NOT_VERIFIED"}))
+        return 0
     if args.command == "split":
         if not args.dataset_release:
             parser.error("split requires --dataset-release")

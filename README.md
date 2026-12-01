@@ -1,8 +1,37 @@
 # PII Hygiene Capstone
 
-A local-first data platform for ingesting structured and OCR-derived PII records,
-validating them with dbt, evaluating deterministic and local NER detectors, and routing
-quality-gated review work through an audited triage agent.
+A local-first agentic PII data-engineering framework for helping ML teams turn
+heterogeneous corpora into evidence-backed, human-approved training datasets.
+The adoption unit is a workspace with an intended-use contract, source manifest,
+taxonomy, detector registry, risk thresholds, and frozen dataset/split artifacts—not
+a pretrained checkpoint. Model fine-tuning is a downstream dogfood workload.
+
+**Refactor in progress:** workspace ingestion, quarantine, frozen splits and bounded
+regex evaluation are implemented. Agent-led experiment planning, policy simulation,
+privacy–utility comparison and human-approved release certification are not yet a
+complete workspace workflow. The existing PostgreSQL/Airflow path remains available.
+
+## Workspace evaluation
+
+After installing the development dependencies and `pip install -e .`, use:
+
+```bash
+pii-data-agent detectors
+pii-data-agent validate --workspace path/to/workspace.json
+pii-data-agent ingest --workspace path/to/workspace.json
+pii-data-agent split --workspace path/to/workspace.json --dataset-release DATASET_SHA
+pii-data-agent evaluate --workspace path/to/workspace.json \
+  --dataset-release DATASET_SHA --split-manifest SPLIT_SHA \
+  --detector regex --eval-run-id experiment_001
+```
+
+Declare the detector entry returned by `detectors` in the workspace before ingestion.
+The implementation hash is checked before execution. Evaluation uses the exact
+frozen test membership; an empty test partition is an error, not permission to
+resplit after observing results. Artifacts remain under the workspace's
+`.pii/artifacts` directory. Detector metrics are not redaction-policy metrics and
+never constitute dataset-release approval. The synthetic end-to-end contract is
+exercised by `tests/test_workspace_experiments.py`.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;
