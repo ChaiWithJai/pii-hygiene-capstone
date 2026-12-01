@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -61,6 +62,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.command == "prepare" and args.source:
+        from pii_workload.data_plane.discovery import discover, render_discovery
+        if args.workspace:
+            parser.error("prepare accepts either --source for discovery or --workspace for contract checks")
+        try:
+            print(render_discovery(discover(args.source)))
+        except (OSError, ValueError, UnicodeError, csv.Error) as error:
+            parser.exit(2, f"Could not prepare this source: {error}\n")
+        return 0
     if args.command == "init":
         from pii_workload.workspace.initialize import initialize_workspace
         if not all((args.directory, args.source, args.format, args.contract)):

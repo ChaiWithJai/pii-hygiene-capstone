@@ -17,7 +17,28 @@ same-input privacy–utility-proxy frontier. Agent-led experiment planning and
 human-approved release certification are not yet a complete workspace workflow.
 The existing PostgreSQL/Airflow path remains available.
 
-## First useful run — no services or model downloads
+## Start with your own data — no labels or setup contract
+
+Requires Python 3.12 or newer. From this checkout:
+
+```bash
+python -m pip install .
+pii-data-agent prepare --source conversations.csv
+```
+
+CSV and JSONL work without a model, service, workspace manifest or annotations.
+The first look identifies possible text fields, missing values, malformed records
+and exact repeated records, then explains the next useful investigation. It reads
+at most 1,000 records (16 MiB input budget), emits no example values, and changes
+nothing. Field suggestions are heuristics, not accepted mappings; numeric IDs or
+long codes can be mistaken for text. Nested text is not flattened automatically.
+This is corpus discovery, not PII detection or an accuracy measurement.
+
+After inspecting the corpus, the explicit workspace flow below supports reproducible
+evaluations. Guided transition from discovery to a confirmed workspace remains
+unfinished; the first-look command does not invent labels or risk thresholds.
+
+## Try a complete synthetic example
 
 Requires Python 3.12 or newer. From this checkout:
 

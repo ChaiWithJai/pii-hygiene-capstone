@@ -1,0 +1,123 @@
+"""Bounded, local discovery before supervised dataset contracts exist."""
+
+import csv
+import hashlib
+import json
+from collections import Counter
+from pathlib import Path
+
+MAX_RECORDS = 1000
+MAX_FIELDS = 200
+MAX_LINE_BYTES = 1024 * 1024
+
+
+def discover(source: Path):
+    """Read a bounded prefix; expose aggregate counts, never example values."""
+    if source.suffix.lower() not in {".csv", ".jsonl", ".ndjson"}:
+        raise ValueError("First-look preparation supports CSV and JSONL. Export a local copy in either format.")
+    columns = {}
+    records = malformed = duplicate_records = 0
+    seen = set()
+    limited = False
+    with source.open("rb") as raw:
+        def lines():
+            consumed = 0
+            while True:
+                line = raw.readline(MAX_LINE_BYTES + 1)
+                if not line:
+                    return
+                if len(line) > MAX_LINE_BYTES:
+                    raise ValueError("A line exceeds the 1 MiB first-look limit; split or inspect it locally.")
+                consumed += len(line)
+                if consumed > 16 * MAX_LINE_BYTES:
+                    raise ValueError("First-look scan exceeds 16 MiB; provide a smaller representative local export.")
+                yield line.decode("utf-8-sig")
+
+        if source.suffix.lower() == ".csv":
+            reader = csv.DictReader(lines(), strict=True)
+            headers = reader.fieldnames or []
+            if len(headers) != len(set(headers)) or any(not name.strip() for name in headers):
+                raise ValueError("CSV headers must be nonempty and unique; repair a copy before preparation.")
+            if len(headers) > MAX_FIELDS:
+                raise ValueError("First-look preparation supports at most 200 fields.")
+            columns = {name: Counter() for name in headers}
+            rows = reader
+        else:
+            def json_rows():
+                for line in lines():
+                    try:
+                        yield json.loads(line)
+                    except json.JSONDecodeError:
+                        yield None
+            rows = json_rows()
+        for row in rows:
+            if records == MAX_RECORDS:
+                limited = True
+                break
+            records += 1
+            if not isinstance(row, dict) or None in row:
+                malformed += 1
+                continue
+            if len(set(columns) | set(row)) > MAX_FIELDS:
+                raise ValueError("First-look preparation supports at most 200 fields.")
+            fingerprint = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).digest()
+            duplicate_records += fingerprint in seen
+            seen.add(fingerprint)
+            for name, value in row.items():
+                counts = columns.setdefault(name, Counter())
+                counts["present"] += 1
+                counts["type:" + type(value).__name__] += 1
+                if value is None:
+                    counts["null"] += 1
+                elif isinstance(value, str):
+                    if not value.strip():
+                        counts["blank"] += 1
+                    else:
+                        counts["nonblank_strings"] += 1
+                        counts["characters"] += len(value)
+    valid = records - malformed
+    fields = []
+    for name, counts in columns.items():
+        strings = counts["nonblank_strings"]
+        fields.append({"name": name, "absent": valid - counts["present"],
+                       "null": counts["null"], "blank": counts["blank"],
+                       "nonblank_strings": strings,
+                       "mean_string_characters": round(counts["characters"] / strings, 1) if strings else None,
+                       "types": {key[5:]: value for key, value in counts.items() if key.startswith("type:")}})
+    candidates = sorted((f for f in fields if f["nonblank_strings"]),
+                        key=lambda f: (-f["mean_string_characters"], f["name"]))
+    return {"kind": "corpus_discovery", "schema_version": 1, "records_scanned": records,
+            "valid_object_records": valid, "malformed_records": malformed,
+            "duplicate_records": duplicate_records, "sample_limit": MAX_RECORDS,
+            "sample_limited": limited, "fields": fields,
+            "text_candidates": [f["name"] for f in candidates[:3]],
+            "candidate_basis": "Nonblank string fields ranked by mean length; suggestions, not confirmed mappings",
+            "annotation_quality": "NOT_VERIFIED", "execution": "NOT_STARTED",
+            "scope": "Local prefix scan only; no raw values emitted, no data changed, no network calls"}
+
+
+def render_discovery(report):
+    count = report["records_scanned"]
+    lines = [f"First look: {count} records scanned" + (" (sample, not the whole corpus)" if report["sample_limited"] else ""),
+             f"{report['malformed_records']} malformed records; {report['duplicate_records']} exact repeated records in this scan."]
+    candidates = report["text_candidates"]
+    fields = {field["name"]: field for field in report["fields"]}
+    if candidates:
+        lines.extend(["", "Possible text fields (heuristic; confirm before using):"])
+        for name in candidates:
+            field = fields[name]
+            missing = field["absent"] + field["null"] + field["blank"]
+            lines.append(f"  {json.dumps(name)}: {field['nonblank_strings']} nonblank strings, "
+                         f"{missing} absent/null/blank, mean {field['mean_string_characters']} characters.")
+        lines.extend(["", "You have text to investigate; labels are not needed for this first look.",
+                      "Next: confirm which field contains the training text, then review a small, varied local sample "
+                      "for annotation needs. Longer strings are not necessarily the right field."])
+    else:
+        lines.extend(["", "No nonblank top-level text field was found in this scan.",
+                      "Next: check the export format or flatten the intended text field in a separate copy."])
+    if report["malformed_records"] or report["duplicate_records"]:
+        lines.append("Inspect malformed/repeated records before splitting; duplicates may cause train/test leakage. "
+                     "Nothing has been removed.")
+    lines.extend(["", "This scan does not validate annotations, detect all PII, measure model accuracy, or approve training use.",
+                  "Your source is unchanged. No experiment started; no data sent to a model."])
+    return "\n".join(lines)

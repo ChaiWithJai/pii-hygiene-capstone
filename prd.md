@@ -13,6 +13,30 @@ Required workspace artifacts include the source manifest and rights evidence, in
 Model fine-tuning is a reference consumer and dogfood proof: an ML team can produce its own training artifact without adopting our checkpoint. The published checkpoint benchmark must retain its exact corpus, held-out membership, model/policy identity and scoring definition; detector-only performance must never be reported as detector-plus-policy performance.
 
 ## Product acceptance supplement
+### Solo-capstone first-use standard
+
+The skateboard must save the builder's attention, not expose orchestration work.
+A new user brings an unfamiliar, unlabeled corpus and reaches an understandable
+first finding without hand-writing manifests, experiment JSON, taxonomy mappings
+or risk thresholds. Unknown decisions restrict consequential actions, not harmless
+local discovery. The initial output prioritizes usable text, important data-quality
+problems and one justified next action; it is not a dump of checks or artifact hashes.
+
+A supervised preparation helper may suggest mappings and reversible preparation
+steps. Suggestions remain distinguishable from measured facts and approved changes.
+The user must be able to continue from discovery to an inspected, bounded experiment
+without the maintainer explaining the machinery. Human dataset disposition remains
+separate from routine local exploration; no new identity platform is a skateboard prerequisite.
+
+Judge this through an unfamiliar-corpus walkthrough: record time to first useful
+finding, maintainer interventions, confusing choices, and whether the user can
+explain the next decision and its limits. A synthetic demo, test count, CI pass or
+independent agent review is supporting evidence, not user acceptance. First-look
+discovery alone does not satisfy the complete journey. Preserve the original
+benchmark obligation separately; do not represent fixture results as reproduction.
+
+### Evaluation and release obligations
+
 - A second workspace can ingest its own supported corpus without editing core model-training code.
 - Evaluation consumes a frozen, validated split rather than inventing membership after results are observed.
 - Detector and policy outputs bind to exact workspace, source, dataset, split and implementation identities.
