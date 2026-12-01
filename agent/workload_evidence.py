@@ -12,6 +12,7 @@ from typing import Any
 
 from common.config import Settings, get_settings, project_root
 from common.db import connect
+from pii_workload.runtime.evaluation_evidence import read_receipts
 from pii_workload.runtime.evidence_metrics import summarize_stages
 
 EVIDENCE_SCHEMA_VERSION = "2.0.0"
@@ -349,9 +350,15 @@ def collect_evidence(
             if telemetry["max_child_peak_rss_kib"] is not None else None
         ),
     }
+    receipts = read_receipts(settings.data_dir / "evidence" / "evaluations", batch_id, eval_run_id)
+    bundle["evaluation_receipts"] = receipts
+    if receipts:
+        bundle["scope"]["evaluation_batch_link"] = "VERIFIED"
+        bundle["ml"]["scope"] = "batch_bound_sample_with_frozen_membership"
+        bundle["ml"]["split_manifests"] = [receipts["split_manifest"]]
     bundle["jtbd"] = {
         "validated_data": bundle["data_quality"]["dbt_status"] == "PASS",
-        "evaluation_complete": None,
+        "evaluation_complete": True if receipts else None,
         "triage_complete": any(row[0] == "triage" and row[1] == "SUCCEEDED" for row in stage_rows),
         "reviewer_visible": bundle["reviewer_visible"],
         "human_disposition": bundle["actions"]["human_disposition_complete"],

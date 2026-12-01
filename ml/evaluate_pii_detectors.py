@@ -1815,6 +1815,11 @@ def _run_evaluation(args: argparse.Namespace) -> int:
     from common.db import connect
     from common.lineage import emit_event
     from common.telemetry import new_trace_id, traced
+    from pii_workload.runtime.evaluation_evidence import (
+        publish_receipt,
+        read_receipts,
+        split_manifest,
+    )
 
     settings = get_settings()
     eval_run_id = str(args.eval_run_id)
@@ -1822,6 +1827,13 @@ def _run_evaluation(args: argparse.Namespace) -> int:
     bootstrap_iterations = int(args.bootstrap)
     if bootstrap_iterations < 0:
         raise EvaluationError("--bootstrap must be >= 0")
+    existing = read_receipts(settings.data_dir / "evidence" / "evaluations", args.batch_id, eval_run_id)
+    configuration = {"max_docs": max_docs, "bootstrap_iterations": bootstrap_iterations}
+    if existing:
+        if existing["split_manifest"]["payload"].get("configuration") != configuration:
+            raise EvaluationError("Existing evaluation has different configuration; use a new eval_run_id")
+        print(f"Evaluation {eval_run_id} already has verified immutable completion receipts.")
+        return 0
 
     trace_id = new_trace_id()
     started = time.perf_counter()
@@ -1874,6 +1886,13 @@ def _run_evaluation(args: argparse.Namespace) -> int:
                 for name, docs in splits.items()
             }
             assert_no_group_overlap(groups, split_indices)
+            manifest = split_manifest(documents, splits, groups, batch_id=args.batch_id,
+                                      eval_run_id=eval_run_id)
+            manifest["configuration"] = configuration
+            manifest_hash, manifest_path = publish_receipt(
+                settings.data_dir / "evidence" / "evaluations", manifest, "split_manifest"
+            )
+            print(f"Frozen evaluation membership: {manifest_path} sha256={manifest_hash}")
             train_groups = set(groups_for_documents(splits["train"]))
             test_groups = set(groups_for_documents(splits["test"]))
             val_groups = set(groups_for_documents(splits["validation"]))
@@ -1978,6 +1997,15 @@ def _run_evaluation(args: argparse.Namespace) -> int:
             operational_written = write_operational_rows(
                 conn, eval_run_id, operational_rows
             )
+            publish_receipt(settings.data_dir / "evidence" / "evaluations", {
+                "kind": "evaluation_completion", "schema_version": 1,
+                "batch_id": args.batch_id, "eval_run_id": eval_run_id,
+                "split_manifest_sha256": manifest_hash,
+                "metric_attribution": "detector_only", "models": model_names,
+                "slice_rows": all_slice_rows, "confusion_rows": all_confusion_rows,
+                "model_artifact_identity": "NOT_VERIFIED",
+                "policy_evaluation": "NOT_PERFORMED",
+            }, "completion")
 
             _print_headline(all_slice_rows, model_names)
             elapsed = time.perf_counter() - started
