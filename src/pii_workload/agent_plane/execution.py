@@ -27,18 +27,22 @@ def execute_plan(workspace, store, plan_ref, *, approved_plan):
     plan = store.get(plan_ref)
     if not isinstance(plan, dict) or plan.get("kind") != "experiment_plan":
         raise ValueError("experiment plan required")
-    proposal = {"rationale": plan["rationale"], "experiments": [
-        {"detector": e["detector"]["id"], "policy": e["policy"]["id"], "bootstrap": e["bootstrap"]}
-        for e in plan["experiments"]]}
-    verified = measured("plan_revalidation", prepare_plan,
-        workspace, store, plan["corpus_profile_sha256"], plan["dataset_release"],
-        plan["split_manifest_sha256"], proposal)
-    if verified != plan_ref:
-        raise ValueError("plan differs from revalidated inputs, implementations or budget")
+
+    def revalidate():
+        proposal = {"rationale": plan["rationale"], "experiments": [
+            {"detector": e["detector"]["id"], "policy": e["policy"]["id"], "bootstrap": e["bootstrap"]}
+            for e in plan["experiments"]]}
+        verified = prepare_plan(workspace, store, plan["corpus_profile_sha256"],
+                                plan["dataset_release"], plan["split_manifest_sha256"], proposal)
+        if verified != plan_ref:
+            raise ValueError("plan differs from revalidated inputs, implementations or budget")
+
     results, timings, evaluations = [], [], {}
-    started = perf_counter()
+    started = None
     frontier, failure = None, None
     try:
+        measured("plan_revalidation", revalidate)
+        started = perf_counter()
         for index, experiment in enumerate(plan["experiments"]):
             tick = perf_counter()
             key = (experiment["detector"]["id"], experiment["bootstrap"])
@@ -65,12 +69,14 @@ def execute_plan(workspace, store, plan_ref, *, approved_plan):
                       "operator_identity": "NOT_VERIFIED", "results": results,
                       "privacy_utility_frontier_sha256": frontier,
                       "status": "FAILED" if failure else "COMPLETED", "failure_type": failure,
-                      "timings": timings, "elapsed_seconds": perf_counter() - started,
+                      "timings": timings, "elapsed_seconds": perf_counter() - started if started is not None else 0.0,
                       "telemetry_scope": "local execution after plan revalidation; not build or human review",
                       "attempt_profile": {
                           "stages": stages, "elapsed_seconds": perf_counter() - attempt_started,
                           "cpu_seconds": process_time() - cpu_started, "peak_ram_bytes": None,
                           "scope": "current process from confirmed-plan loading through execution; "
                                    "excludes receipt publication, build, remote services, GPU and human review",
-                          "revalidation_failure_receipt": "NOT_IMPLEMENTED"},
+                          "revalidation_failure_receipt": "RECORDED",
+                          "limits": "Workspace loading, missing/corrupt plan artifacts and mismatched confirmation "
+                                    "fail before this receipt; storage failures may prevent publication."},
                       "release_approval": "NOT_VERIFIED"})

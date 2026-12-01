@@ -191,7 +191,11 @@ Completed executions now also return `experiment_review_sha256`: a verified
 validation comparison with stable-ID OPEN tasks for annotation/utility uncertainty
 and exceeded risk thresholds. Paste that hash into the workspace reviewer panel.
 Failure-stage elapsed and current-process CPU timings are recorded; RAM remains
-unknown. Plan-revalidation failures still raise before a durable execution receipt.
+unknown. Revalidation failures for a readable experiment plan save a FAILED receipt
+with no experiment results and measured validation time. Unreadable/corrupt plan
+artifacts, workspace-loading errors and mismatched confirmation still fail before
+that receipt; a storage failure can also prevent publication. Legacy execution-only
+elapsed time is zero when revalidation fails; `attempt_profile` includes that work.
 Exploratory plans score only the frozen validation partition. Predictions,
 simulations and frontiers carry an explicit partition; validation and test results
 cannot be combined into one frontier. The separate `evaluate` command scores the

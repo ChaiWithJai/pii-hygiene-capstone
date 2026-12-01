@@ -263,6 +263,39 @@ def test_untrusted_plan_rejects_unbounded_actions(experiment, mutation):
         prepare_plan(workspace, store, "0" * 64, dataset, split, proposal)
 
 
+@pytest.mark.parametrize("mutation", ["source", "plan", "malformed"])
+def test_failed_plan_revalidation_is_measured_and_durable(experiment, monkeypatch, mutation):
+    from pii_workload.agent_plane import execution
+    from pii_workload.agent_plane.plans import prepare_plan
+    from pii_workload.data_plane.profiling import profile_corpus
+    path, workspace, store, dataset, split = experiment
+    proposal = {"rationale": "Test validation failure", "experiments": [
+        {"detector": "regex", "policy": "mask_detected_spans", "bootstrap": 20}]}
+    plan_ref = prepare_plan(workspace, store, profile_corpus(workspace, store), dataset, split, proposal)
+    if mutation == "source":
+        (path.parent / "source.jsonl").write_text("private changed data")
+    else:
+        plan = store.get(plan_ref)
+        if mutation == "plan":
+            plan["validation_documents"] += 1
+        else:
+            del plan["experiments"]
+        plan_ref = store.put(plan)
+    monkeypatch.setattr(execution, "evaluate_workspace", lambda *a, **k: pytest.fail("must not evaluate"))
+    result = store.get(execution.execute_plan(workspace, store, plan_ref, approved_plan=plan_ref))
+    assert result["status"] == "FAILED"
+    assert result["results"] == [] and result["privacy_utility_frontier_sha256"] is None
+    assert result["elapsed_seconds"] == 0.0
+    assert result["failure_type"] in {"ValueError", "KeyError"}
+    assert "private changed data" not in json.dumps(result)
+    profile = result["attempt_profile"]
+    assert len(profile["stages"]) == 1
+    assert profile["stages"][0]["stage"] == "plan_revalidation"
+    assert profile["stages"][0]["status"] == "FAILED"
+    assert profile["elapsed_seconds"] >= profile["stages"][0]["elapsed_seconds"] >= 0
+    assert profile["revalidation_failure_receipt"] == "RECORDED"
+
+
 @pytest.mark.parametrize("fail_second", [False, True])
 def test_operator_plan_execution_preserves_evidence_and_separates_approval(experiment, monkeypatch, fail_second, capsys):
     from pii_workload.agent_plane import execution
