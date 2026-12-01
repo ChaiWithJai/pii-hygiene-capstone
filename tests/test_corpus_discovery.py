@@ -20,6 +20,27 @@ def test_transformed_longer_field_is_not_the_only_suggested_command(tmp_path, ca
     assert sorted(p.name for p in tmp_path.iterdir()) == [source.name]
 
 
+def test_token_arrays_require_explicit_exact_concatenation(tmp_path):
+    source = tmp_path / "tokens.jsonl"
+    source.write_text('\n'.join(json.dumps(row) for row in [
+        {"tokens": ["Hi", ", ", "<NAME>", "\n", "sam@example.com"]},
+        {"tokens": ["bad", 1]}, {"tokens": "not an array"}, {"tokens": []}]))
+    original = source.read_bytes()
+    report = discover(source)
+    assert report["token_candidates"] == ["tokens"]
+    assert "Template placeholders remain placeholders" in render_discovery(report)
+    joined = discover(source, text_field="tokens", join_tokens=True)
+    assert [r["text"] for r in joined["review_sample"]] == ["Hi, <NAME>\nsam@example.com"]
+    assert joined["text_conversion"] == "concatenate_string_tokens_without_separator"
+    target = tmp_path / "review"
+    assert main(["prepare", "--source", str(source), "--text-field", "tokens", "--join-tokens",
+                 "--directory", str(target), "--preview"]) == 0
+    preview = json.loads((target / "regex-preview/preview.json").read_text())
+    assert "sam@example.com" not in preview["results"][0]["preview_text"]
+    assert "<NAME>" in preview["results"][0]["preview_text"]
+    assert source.read_bytes() == original
+
+
 def test_unlabeled_csv_first_value_without_contract(tmp_path, monkeypatch, capsys):
     import socket
     monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("must remain offline"))

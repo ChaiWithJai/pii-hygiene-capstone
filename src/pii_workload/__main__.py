@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
+    parser.add_argument("--join-tokens", action="store_true", help="Explicitly concatenate a string-array text field without separators")
     parser.add_argument("--preview", action="store_true",
                         help="With prepare --source, create a private sample and run local regex/span masking; no accuracy measurement")
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
@@ -67,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.join_tokens and not (args.command == "prepare" and args.source and args.text_field and args.directory):
+        parser.error("--join-tokens requires prepare --source, --text-field and --directory")
     if args.preview and not (args.command == "prepare" and args.source and args.text_field and args.directory):
         parser.error("--preview requires prepare --source, --text-field and --directory")
     if args.command == "preview":
@@ -98,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if args.text_field:
                 from pii_workload.agent_plane.sample_review import prepare_sample
-                path = prepare_sample(args.source, args.text_field, args.directory)
+                path = prepare_sample(args.source, args.text_field, args.directory, join_tokens=args.join_tokens)
                 print(f"Open your private review sample: {path}\nContains raw text; do not publish this folder. No labels created.")
                 if args.preview:
                     from pii_workload.agent_plane.preview import preview_sample
@@ -115,6 +118,10 @@ def main(argv: list[str] | None = None) -> int:
                         print(shlex.join([
                             "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
                             "--text-field", candidate, "--directory", "corpus-review", "--preview"]))
+                for candidate in report.get("token_candidates", []):
+                    print("\nOnly if this array contains text tokens whose spacing is already preserved:\n" + shlex.join([
+                        "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
+                        "--text-field", candidate, "--join-tokens", "--directory", "corpus-review", "--preview"]))
         except (OSError, ValueError, UnicodeError, csv.Error) as error:
             parser.exit(2, f"Could not prepare this source: {error}\n")
         return 0

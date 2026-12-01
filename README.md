@@ -36,6 +36,11 @@ at most 1,000 records (16 MiB input budget), emits no example values, and change
 nothing. Field suggestions are heuristics, not accepted mappings; numeric IDs or
 long codes can be mistaken for text. Nested text is not flattened automatically.
 This is corpus discovery, not PII detection or an accuracy measurement.
+String-array fields (such as SPY's `tokens`) are also listed. When the array really
+contains text tokens with spacing preserved, add `--join-tokens` to the confirmed
+sample command. This concatenates without separators and records that conversion;
+it does not infer spacing, annotation offsets, labels, or values for placeholders.
+Mixed-type arrays and empty results are not usable text samples.
 
 The first-look output offers a ready-to-copy command for each candidate. Choose
 the field you intend to inspect; length ordering is not endorsement. Names such

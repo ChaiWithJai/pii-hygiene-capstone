@@ -28,8 +28,8 @@ def _write_private(path, content):
         Path(pending).unlink(missing_ok=True)
 
 
-def prepare_sample(source, text_field, directory):
-    report = discover(source, text_field=text_field)
+def prepare_sample(source, text_field, directory, *, join_tokens=False):
+    report = discover(source, text_field=text_field, join_tokens=join_tokens)
     if not report["review_sample"]:
         raise ValueError("Selected field contains no nonblank strings in this scan; choose another field.")
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -59,6 +59,8 @@ def prepare_sample(source, text_field, directory):
         f'<p>Selected field: <strong>{html.escape(text_field)}</strong>. '
         f'{len(report["review_sample"])} distinct examples from {report["records_scanned"]} scanned records.</p>'
         '<p>Length-diverse examples, not random or an evaluation set. Check whether these are the texts you intended.</p>'
+        + ('<p>Text was formed by concatenating string tokens without separators. Placeholders remain unchanged; '
+           'labels and annotation offsets were not inferred.</p>' if join_tokens else '')
         + '<h2>Next: see what gets masked</h2><p>Once you confirm the text field, run this command. '
         'No annotations are needed. It previews a local regex detector and span masking on these examples only; '
         'it measures no accuracy and does not approve the corpus.</p><pre>' + html.escape(preview) + '</pre>'
