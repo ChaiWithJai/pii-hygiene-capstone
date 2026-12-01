@@ -230,7 +230,11 @@ def _observability(evidence: Mapping[str, Any], req: Requirement) -> Finding:
     required = ("trace_ids", "stage_timings", "cpu", "memory")
     if not observability:
         return _finding(req, "NOT_VERIFIED", "No runtime observability evidence was supplied.", "Capture traces, stage timings, CPU, and peak memory.", "observability")
-    missing = [key for key in required if not observability.get(key)]
+    missing = [
+        key for key in required
+        if not (valid_measurement(observability.get(key))
+                if key in ("cpu", "memory") else observability.get(key))
+    ]
     if missing:
         return _finding(req, "WARNING", f"Runtime is only partially observable; missing: {', '.join(missing)}.", "Instrument and persist the missing telemetry.", "observability")
     return _finding(req, "PASS", "Trace correlation, timings, CPU, and memory are available.", "None.", "observability")

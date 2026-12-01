@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task": "RFC observability numeric resource verdict",
+  "implementation_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+  "runtime_fingerprint": "b1-adfffbe",
+  "prior_cache": "benchmarks/delegation_cache/telemetry-validation-v1.json",
+  "attempts": [
+    {"id": "chatcmpl-g1sUs0U4bE8T7NXbRHnocb7cb6WAespP", "result": "REJECTED_TRUNCATED_NO_CODE", "completion_tokens": 1400},
+    {"id": "chatcmpl-UpXGYPFzzdy4UqEtNvwM2asr1e2cEavC", "result": "REJECTED_TRUNCATED_NO_CODE", "completion_tokens": 900},
+    {"id": "chatcmpl-KMCHOWFu2p8vRFolsEdly0ELkXaLXn9O", "result": "ACCEPTED_AFTER_FEEDBACK_AND_TESTS", "completion_tokens": 1763}
+  ],
+  "acceptance": {
+    "reject_invalid_cpu_and_memory": "PASS",
+    "accept_zero_direct_and_fallback_metrics": "PASS",
+    "preserve_trace_and_timing_presence_semantics": "PASS",
+    "reuse_shared_validator": "PASS"
+  },
+  "verification": {
+    "before": "16 failed, 4 passed in new adversarial cases",
+    "after": "52 passed: RFC and evidence-metrics test modules",
+    "lint": "Ruff 0.5.5 passed",
+    "full_suite": "260 passed, 2 skipped (local environment lacks Streamlit)"
+  },
+  "reusable_context": "Use valid_measurement only for numeric resource keys; keep other presence checks unchanged. Complete fixture CPU/memory must be scalar measurements, not truthy dictionaries. Test zero via both direct observability and runtime/resource_metrics fallback. Never accept truncated reasoning as a delivered patch. Narrowing the schema did not eliminate Bonsai overthinking; a larger final budget produced a usable statement but does not prove improved efficiency.",
+  "contribution": "Bonsai supplied the final replacement expression. Parent specified the solution constraints, authored adversarial tests, corrected the legacy fixture, integrated formatting, and verified the patch.",
+  "takeover_policy": {"elapsed_minutes": 30, "minimum_acceptance_fraction": 0.5},
+  "takeover_triggered": false,
+  "limitations": "Bounded task finished before 30 minutes. This is reusable context, not weight training or demonstrated model-quality improvement. Trace/timing evidence semantics remain presence-based and are not strengthened by this patch."
+}

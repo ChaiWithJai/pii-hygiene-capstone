@@ -29,7 +29,7 @@ def _complete_evidence() -> dict:
         "data_model": {"grains": ["document", "span", "unstructured_extraction"], "grain_tests_passed": True},
         "quality": {"dbt_test_status": "PASS", "downstream_blocked_on_failure": True},
         "agent": {"idempotency_scheme": "sha256(document|task|batch)", "retry_duplicates": 0, "allowed_actions": ["insert_review_queue"], "observed_actions": ["insert_review_queue"]},
-        "observability": {"trace_ids": ["abc"], "stage_timings": True, "cpu": {"peak": 1}, "memory": {"peak_mb": 10}},
+        "observability": {"trace_ids": ["abc"], "stage_timings": True, "cpu": 1, "memory": 10},
         "artifacts": {"durable": True, "versioned": True, "temporary_only": False, "hashes": {"report": "abc"}},
         "deployment": {"verified_targets": ["postgresql", "docker-compose"], "claimed_targets": ["postgresql", "docker-compose"], "unverified_claims_marked": True},
         "human_review": {"status": "APPROVED", "duration_seconds": 20},
@@ -53,6 +53,27 @@ def test_inventory_retains_unverified_workspace_obligations() -> None:
 def test_missing_evidence_is_not_inferred_as_success() -> None:
     findings = evaluate_rfc({})
     assert {finding.result for finding in findings} == {"NOT_VERIFIED"}
+
+
+@pytest.mark.parametrize("field", ["cpu", "memory"])
+@pytest.mark.parametrize("value", [True, False, "1", None, -1, float("nan"), float("inf"), {"peak": 1}, 10**400])
+def test_observability_rejects_invalid_resource_measurements(field, value) -> None:
+    evidence = _complete_evidence()
+    evidence["observability"][field] = value
+    finding = _by_id(evaluate_rfc(evidence))["RFC-OBS-001"]
+    assert finding.result == "WARNING"
+    assert field in finding.explanation
+
+
+@pytest.mark.parametrize("fallback", [False, True])
+def test_observability_accepts_measured_zero_resources(fallback) -> None:
+    evidence = _complete_evidence()
+    evidence["observability"].update(cpu=0, memory=0.0)
+    if fallback:
+        del evidence["observability"]
+        evidence["runtime"].update(observability_present=True, trace_ids=["abc"])
+        evidence["resource_metrics"] = {"cpu": 0, "peak_ram_mb": 0.0}
+    assert _by_id(evaluate_rfc(evidence))["RFC-OBS-001"].result == "PASS"
 
 
 def test_runtime_sequence_and_trust_boundary_fail_closed() -> None:
