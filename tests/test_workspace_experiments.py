@@ -76,6 +76,18 @@ def test_workspace_evaluate_cli(experiment, capsys):
     assert len(json.loads(capsys.readouterr().out)["evaluation_sha256"]) == 64
 
 
+def test_two_detectors_use_identical_frozen_test_inputs(experiment):
+    _, workspace, store, dataset, split = experiment
+    reports = [store.get(evaluate_workspace(workspace, store, dataset, split, detector, detector, bootstrap=20))
+               for detector in ("regex", "contextual")]
+    memberships = [store.get(report["predictions_sha256"])["documents"] for report in reports]
+    assert [(row["document_key"], row["input_sha256"]) for row in memberships[0]] == [
+        (row["document_key"], row["input_sha256"]) for row in memberships[1]
+    ]
+    assert reports[0]["detector"]["implementation"] != reports[1]["detector"]["implementation"]
+    assert all(report["detector_family"] == "deterministic_reference_baseline" for report in reports)
+
+
 def test_policy_simulation_and_frontier_share_frozen_inputs(experiment):
     _, workspace, store, dataset, split = experiment
     evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "policy", bootstrap=20)

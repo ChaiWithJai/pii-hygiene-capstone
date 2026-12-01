@@ -30,6 +30,9 @@ pii-data-agent split --workspace path/to/workspace.json --dataset-release DATASE
 pii-data-agent evaluate --workspace path/to/workspace.json \
   --dataset-release DATASET_SHA --split-manifest SPLIT_SHA \
   --detector regex --eval-run-id experiment_001
+pii-data-agent evaluate --workspace path/to/workspace.json \
+  --dataset-release DATASET_SHA --split-manifest SPLIT_SHA \
+  --detector contextual --eval-run-id experiment_002
 pii-data-agent simulate --workspace path/to/workspace.json \
   --evaluation EVALUATION_SHA --policy mask_detected_spans
 pii-data-agent simulate --workspace path/to/workspace.json \
@@ -46,6 +49,10 @@ resplit after observing results. Artifacts remain under the workspace's
 `.pii/artifacts` directory. Detector metrics are not redaction-policy metrics and
 never constitute dataset-release approval. The synthetic end-to-end contract is
 exercised by `tests/test_workspace_experiments.py`.
+
+The `regex` and `contextual` implementations are explicitly deterministic reference
+baselines; the latter adds contextual lexicon rules. They are not pretrained model
+checkpoints. Their comparison shares exact frozen test documents and input hashes.
 
 Policy simulations report residual **annotated** PII characters and the fraction
 of **unannotated** characters masked. Missing annotations limit privacy conclusions;

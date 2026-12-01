@@ -11,7 +11,9 @@ from pii_workload.workspace.manifest import Workspace, content_hash, file_hash, 
 def builtin_detectors():
     """Explicit implementations; no dynamic imports or downloaded code execution."""
     digest = file_hash(Path(evaluation.__file__))
-    return [{"id": "regex", "version": "1", "implementation": "regex_baseline", "sha256": digest}]
+    return [{"id": name, "version": "1", "implementation": implementation, "sha256": digest}
+            for name, implementation in (("regex", "regex_baseline"),
+                                         ("contextual", "regex_contextual_lexicon"))]
 
 
 def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: str,
@@ -24,8 +26,9 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
     if len(registry) != 1:
         raise ValueError("detector must be declared in workspace registry")
     detector = dict(registry[0])
-    builtin = builtin_detectors()[0]
-    if detector["implementation"] != builtin["implementation"] or detector["sha256"] != builtin["sha256"]:
+    builtins = {entry["implementation"]: entry for entry in builtin_detectors()}
+    builtin = builtins.get(detector["implementation"])
+    if builtin is None or detector["sha256"] != builtin["sha256"]:
         raise ValueError("detector implementation unavailable or content hash mismatch")
     partitions = verified_split_documents(store, dataset_ref, split_ref,
                                           workspace.workspace_id, workspace.manifest_sha256)
@@ -35,7 +38,13 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
     label_map = {label: evaluation.canonicalize_label(label) for label in workspace.taxonomy}
     if any(value == "other" for value in label_map.values()):
         raise ValueError("builtin detector requires an explicitly supported taxonomy")
-    predictions, _ = evaluation.run_regex_detector([doc["text"] for doc in test_documents])
+    texts = [doc["text"] for doc in test_documents]
+    if detector["implementation"] == "regex_baseline":
+        predictions, _ = evaluation.run_regex_detector(texts)
+    else:
+        predictions, _ = evaluation.run_detector(
+            evaluation.NerRuntime(name="regex_contextual_lexicon"), texts
+        )
     counts, results = [], []
     for document, predicted in zip(test_documents, predictions, strict=True):
         truth = [evaluation.Span(start=s["start"], end=s["end"], label=label_map[s["label"]])
@@ -62,5 +71,6 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
                                   "precision": total.precision, "recall": total.recall,
                                   "f1": total.f1, "f1_ci95": list(interval)},
                       "bootstrap": {"iterations": bootstrap, "seed": 42, "unit": "document"},
+                      "detector_family": "deterministic_reference_baseline",
                       "policy_metrics": "NOT_PERFORMED", "k_fold_evaluation": "NOT_VERIFIED",
                       "release_approval": "NOT_VERIFIED"})
