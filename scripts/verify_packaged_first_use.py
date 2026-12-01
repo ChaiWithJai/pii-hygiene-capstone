@@ -44,8 +44,10 @@ annotation_command = next(html.unescape(block) for block in re.findall(r"<pre>(.
                           if block.startswith("pii-data-agent annotate"))
 annotation_args = shlex.split(annotation_command)[1:]
 notes = Path(annotation_args[annotation_args.index("--directory") + 1])
-run("annotation_save", annotation_args,
+annotation_output = run("annotation_save", annotation_args,
     "mark\nsynthetic@example.com\nEMAIL\ndone\nemail addresses\nuncertain\n")
+draft_command = next(line for line in annotation_output.splitlines() if line.startswith("pii-data-agent preview"))
+run("printed_draft_comparison", shlex.split(draft_command)[1:])
 resume = run("annotation_resume", annotation_args, "next\nq\n")
 assert "[UNCERTAIN]" in resume
 saved_notes = {p.name: p.read_bytes() for p in notes.glob("revision-*.json")}
@@ -68,6 +70,7 @@ report = {"status": "PASS", "stages": steps, "summed_stage_seconds": sum(s["elap
           "source_unchanged": True, "annotation_resume_verified": True, "draft_comparison_verified": True,
           "paired_diagnostic_comparison_verified": True,
           "printed_annotation_handoff_verified": True,
+          "printed_draft_comparison_handoff_verified": True,
           "detectors": [{"id": r["detector"]["id"], "predicted_spans": sum(len(row["predictions"]) for row in r["results"])} for r in receipts],
           "limits": "Scripted synthetic walkthrough, not unseen-user usability, original benchmark, human approval, or before/after speedup. Draft marks inform diagnostic coverage only, not performance scoring."}
 (root / "verification.json").write_text(json.dumps(report, indent=2))

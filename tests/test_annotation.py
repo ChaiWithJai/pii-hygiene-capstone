@@ -1,9 +1,11 @@
 import json
+import shlex
 import stat
+from pathlib import Path
 
 import pytest
 
-from pii_workload.agent_plane.annotation import annotate, load_draft
+from pii_workload.agent_plane.annotation import annotate, inspection_handoff, load_draft
 from pii_workload.agent_plane.sample_review import prepare_sample
 
 
@@ -17,6 +19,34 @@ def sample(tmp_path):
 def run(path, directory, answers):
     answers = iter(answers)
     return annotate(path, directory, ask=lambda _: next(answers), emit=lambda _: None)
+
+
+def test_annotation_handoff_executes_pinned_comparison_without_mutating_drafts(tmp_path):
+    from pii_workload.__main__ import main
+
+    source, path, directory = sample(tmp_path)
+    run(path, directory, ["mark", "a@b.org", "2", "EMAIL", "uncertain"])
+    before = {p.name: p.read_bytes() for p in directory.iterdir()}
+    source_before = source.read_bytes()
+    handoff = inspection_handoff(path, directory)
+    command = next(line for line in handoff.splitlines() if line.startswith("pii-data-agent "))
+    args = shlex.split(command)[1:]
+    assert main(args) == 0
+    report_dir = Path(args[args.index("--directory") + 1])
+    receipt = json.loads((report_dir / "preview.json").read_text())
+    assert receipt["results"][0]["annotation_draft"]["status"] == "UNCERTAIN"
+    assert receipt["accuracy"] == "NOT_MEASURED"
+    assert receipt["evaluation_eligible"] is False
+    assert before == {p.name: p.read_bytes() for p in directory.iterdir()}
+    assert source.read_bytes() == source_before
+    second = inspection_handoff(path, directory)
+    assert second != handoff  # A new destination, never overwrite the prior report.
+    fresh_args = shlex.split(next(line for line in second.splitlines()
+                                 if line.startswith("pii-data-agent ")))[1:]
+    run(path, directory, ["done", "email addresses"])
+    with pytest.raises(SystemExit) as stopped:
+        main(fresh_args)
+    assert stopped.value.code == 2  # Old handoff cannot silently inspect newer marks.
 
 
 @pytest.mark.parametrize("mutation", ["kind", "schema", "record_number", "scope"])

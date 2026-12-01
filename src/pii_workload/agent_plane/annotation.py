@@ -2,8 +2,29 @@
 
 import hashlib
 import json
+import shlex
 
 from pii_workload.agent_plane.sample_review import _write_private
+
+
+def inspection_handoff(sample_path, directory):
+    """Offer a pinned diagnostic comparison; do not execute it or change drafts."""
+    state, _, revision, _ = load_draft(sample_path, directory)
+    base = directory.resolve().parent / f"annotation-preview-{revision[:12]}"
+    destination = base
+    suffix = 1
+    while destination.exists() or destination.is_symlink():
+        destination = base.with_name(f"{base.name}-{suffix}")
+        suffix += 1
+    command = shlex.join([
+        "pii-data-agent", "preview", "--sample", str(sample_path.resolve()),
+        "--annotations", str(directory.resolve()), "--sample-sha256", state["sample_sha256"],
+        "--annotation-sha256", revision, "--directory", str(destination),
+        "--detector", "regex", "--policy", "mask_detected_spans", "--compare",
+    ])
+    return ("Next: inspect how both local baselines mask your saved marks on the same examples:\n"
+            + command + "\nUnknown and skipped text remains unknown. This compares draft-mark coverage, "
+            "not detector accuracy or dataset safety. Keep the resulting report private.")
 
 
 def load_draft(sample_path, directory, *, create=False):

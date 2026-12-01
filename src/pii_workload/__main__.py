@@ -73,14 +73,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Inspect your private masking preview: {report}\nExploratory examples only; accuracy NOT_MEASURED.")
         return 0
     if args.command == "annotate":
-        from pii_workload.agent_plane.annotation import annotate
+        from pii_workload.agent_plane.annotation import annotate, inspection_handoff
         if not args.sample or not args.directory:
             parser.error("annotate requires --sample and --directory (private revision history)")
         try:
             annotate(args.sample, args.directory)
+            handoff = inspection_handoff(args.sample, args.directory)
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.exit(2, f"Could not annotate: {error}\n")
         print("Annotation drafts saved locally. Not evaluation data or release approval.")
+        print(handoff)
         return 0
     if args.command == "prepare" and args.source:
         from pii_workload.data_plane.discovery import discover, render_discovery

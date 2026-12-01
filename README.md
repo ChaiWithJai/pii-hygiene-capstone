@@ -131,6 +131,12 @@ raw text again. Keep the original sample unchanged. These are human annotation
 drafts, not automatically accepted labels: taxonomy mapping and an evaluation-data
 export remain unimplemented. Do not use this length-selected sample as a benchmark.
 
+On exit, the annotation command prints a ready-to-run comparison against your saved
+marks. It pins the sample and annotation revision and chooses a new report folder;
+both local baselines use the same masking policy. Run it to inspect what each one
+misses or masks unnecessarily. Changed drafts require a fresh command; unknown
+examples remain unknown. This is diagnostic mark coverage, not an accuracy score.
+
 To see how masking treats your saved marks, add the revision directory to a new preview:
 
 ```bash
