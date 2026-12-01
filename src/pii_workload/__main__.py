@@ -42,7 +42,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["annotate", "init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["preview", "annotate", "init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--sample", type=Path, help="Private preparation sample.json for annotation")
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
@@ -65,6 +65,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.command == "preview":
+        from pii_workload.agent_plane.preview import preview_sample
+        if not all((args.sample, args.directory, args.detector, args.policy)):
+            parser.error("preview requires --sample, --directory, --detector and --policy")
+        try:
+            report = preview_sample(args.sample, args.directory, args.detector, args.policy)
+        except (OSError, ValueError, TypeError) as error:
+            parser.exit(2, f"Could not preview: {error}\n")
+        print(f"Inspect your private masking preview: {report}\nExploratory examples only; accuracy NOT_MEASURED.")
+        return 0
     if args.command == "annotate":
         from pii_workload.agent_plane.annotation import annotate
         if not args.sample or not args.directory:

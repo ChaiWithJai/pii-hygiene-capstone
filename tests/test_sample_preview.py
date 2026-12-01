@@ -1,0 +1,59 @@
+import hashlib
+import json
+import stat
+
+import pytest
+
+from pii_workload.__main__ import main
+from pii_workload.agent_plane.preview import preview_sample
+from pii_workload.agent_plane.sample_review import prepare_sample
+
+
+@pytest.mark.parametrize("detector", ["regex", "contextual"])
+@pytest.mark.parametrize("policy", ["mask_detected_spans", "mask_flagged_document"])
+def test_inspection_to_bounded_preview_without_labels(tmp_path, monkeypatch, detector, policy):
+    import socket
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("must remain offline"))
+    source = tmp_path / "corpus.jsonl"
+    text = 'Contact user@example.com. <script>alert(1)</script>'
+    source.write_text(json.dumps({"body": text}))
+    before = source.read_bytes()
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample = tmp_path / "sample/sample.json"
+    target = tmp_path / "preview"
+    assert main(["preview", "--sample", str(sample), "--directory", str(target),
+                 "--detector", detector, "--policy", policy]) == 0
+    receipt = json.loads((target / "preview.json").read_text())
+    row = receipt["results"][0]
+    assert row["predictions"]
+    assert "user@example.com" not in row["preview_text"]
+    if policy == "mask_flagged_document":
+        assert row["preview_text"] == "█" * len(text)
+    else:
+        assert row["preview_text"].startswith("Contact ")
+    assert receipt["sample_sha256"] == hashlib.sha256(sample.read_bytes()).hexdigest()
+    assert receipt["accuracy"] == "NOT_MEASURED" and receipt["evaluation_eligible"] is False
+    assert source.read_bytes() == before
+    page = (target / "review.html").read_text()
+    assert "<script>" not in page and "&lt;script&gt;" in page
+    assert "does not save unwanted-masking observations" in page
+    assert "Prior annotation drafts are not compared" in page
+    assert stat.S_IMODE((target / "preview.json").stat().st_mode) == 0o600
+    with pytest.raises(FileExistsError):
+        preview_sample(sample, target, detector, policy)
+
+
+def test_preview_rejects_changed_text_and_unsupported_detector(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('{"body":"hello"}')
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample = tmp_path / "sample/sample.json"
+    target = tmp_path / "preview"
+    with pytest.raises(ValueError, match="built-in"):
+        preview_sample(sample, target, "download-model", "mask_detected_spans")
+    value = json.loads(sample.read_text())
+    value["review_sample"][0]["text"] = "changed"
+    sample.write_text(json.dumps(value))
+    with pytest.raises(ValueError, match="identity mismatch"):
+        preview_sample(sample, target, "regex", "mask_detected_spans")
+    assert not target.exists()

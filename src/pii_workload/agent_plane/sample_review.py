@@ -38,6 +38,9 @@ def prepare_sample(source, text_field, directory):
     cards = []
     continuation = shlex.join(["pii-data-agent", "annotate", "--sample", str(directory.resolve() / "sample.json"),
                                "--directory", str(directory.resolve() / "annotations")])
+    preview = shlex.join(["pii-data-agent", "preview", "--sample", str(directory.resolve() / "sample.json"),
+                          "--detector", "regex", "--policy", "mask_detected_spans",
+                          "--directory", str(directory.resolve() / "regex-preview")])
     for item in report["review_sample"]:
         text = item["text"]
         excerpt = text[:4000]
@@ -66,6 +69,9 @@ def prepare_sample(source, text_field, directory):
         'This page does not save decisions or create labels.</p>'
         '<h2>Start annotating these examples</h2><p>Run this locally to mark sensitive text and save resumable drafts. '
         'Unknowns stay unknown; nothing is exported for evaluation.</p><pre>' + html.escape(continuation) + '</pre>'
+        '<h2>Inspect a baseline before planning a benchmark</h2><p>This command explicitly runs a local regex detector '
+        'and span-masking preview on these examples only. It measures no accuracy and does not approve the corpus.</p><pre>'
+        + html.escape(preview) + '</pre>'
         + '<details><summary>Measured first look</summary><pre>' + html.escape(json.dumps(measurements, indent=2)) + '</pre></details>'
         '<p>No source rows were changed, no experiment started and nothing was sent to a model. '
         'Training suitability and release approval remain unverified.</p></body></html>'
