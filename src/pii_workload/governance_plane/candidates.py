@@ -3,8 +3,34 @@
 from dataclasses import asdict
 
 from pii_workload.governance_plane.evidence_graph import inspect_artifact
-from pii_workload.governance_plane.release import ReleaseTuple, verify_tuple
+from pii_workload.governance_plane.release import ReleaseTuple, review_readiness, verify_tuple
 from pii_workload.workspace.manifest import content_hash
+
+
+def inspect_candidate(workspace, store, candidate_ref):
+    """Recompute findings; saved candidate verdicts and task states are not authority."""
+    candidate = store.get(candidate_ref)
+    expected = {"kind": "release_candidate", "schema_version": 1,
+                "workspace_id": workspace.workspace_id,
+                "workspace_manifest_sha256": workspace.manifest_sha256}
+    if not isinstance(candidate, dict) or any(candidate.get(k) != v for k, v in expected.items()):
+        raise ValueError("release candidate workspace mismatch")
+    release = ReleaseTuple(**candidate["release_tuple"])
+    if (candidate.get("release_sha256") != release.sha256
+            or release.workspace_id != workspace.workspace_id
+            or release.workspace_manifest_sha256 != workspace.manifest_sha256):
+        raise ValueError("release candidate identity mismatch")
+    readiness = review_readiness(release, store, candidate["review_tasks"], workspace=workspace)
+    evidence = store.get(release.evidence_sha256)
+    report = inspect_artifact(workspace, store, evidence["policy_simulation_sha256"])
+    report.update({"artifact_sha256": candidate_ref, "release_sha256": release.sha256,
+                   "release_tuple": candidate["release_tuple"], "findings": readiness["findings"],
+                   "review_readiness": readiness["status"],
+                   "review_tasks": [{k: task.get(k) for k in ("id", "requirement", "status", "release_sha256")}
+                                    for task in candidate["review_tasks"]],
+                   "human_disposition": "NOT_VERIFIED",
+                   "queue_completeness": "NOT_VERIFIED"})
+    return report
 
 
 def prepare_candidate(workspace, store, simulation_ref):

@@ -71,12 +71,16 @@ authentication remain explicitly unverified. A deterministic detector is labeled
 as an implementation artifact, not a trained checkpoint.
 
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
-(`PII_WORKSPACE_MANIFEST`) and a simulation/frontier hash
+(`PII_WORKSPACE_MANIFEST`) and a release-candidate, simulation or frontier hash
 (`PII_WORKSPACE_REVIEW_ARTIFACT`, or entered in the panel). Mount the workspace
 read-only into the app container and use its container-local manifest path. The
 panel exposes metadata and artifact references, not raw corpus text, and does not
 provide dataset-approval controls. It recomputes policy character coverage from the
 bound frozen inputs and predictions; it does not rerun detectors or verify downstream utility.
+Candidate views show the exact release identity, recomputed compatibility findings,
+and immutable review-task snapshot. Saved verdicts or task labels cannot establish
+authenticated approval or queue completeness. Source bytes are not reread by this
+read-only metadata view, so source verification remains explicitly unverified there.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;

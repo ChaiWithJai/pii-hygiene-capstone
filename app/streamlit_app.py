@@ -2021,7 +2021,7 @@ def render_workspace_evidence() -> None:
     if not manifest:
         st.info("Configure PII_WORKSPACE_MANIFEST to review a local workspace's immutable artifacts.")
         return
-    digest = st.text_input("Policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
+    digest = st.text_input("Release candidate, policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
     if not digest:
         return
     try:
@@ -2030,12 +2030,19 @@ def render_workspace_evidence() -> None:
         st.error(f"Workspace evidence could not be verified: {redact_secrets(error)}")
         return
     st.warning("Release certification: NOT_VERIFIED. This panel cannot approve a dataset.")
+    if "release_sha256" in report:
+        st.write("Release identity", report["release_sha256"])
+        st.write("Review readiness", report["review_readiness"])
+        st.dataframe(report["findings"], use_container_width=True)
+        st.dataframe(report["review_tasks"], use_container_width=True)
+        st.caption("Task states are an immutable candidate snapshot, not authenticated reviewer decisions or a live queue.")
     st.caption("Artifact identities, input bindings and policy character coverage verified. Detectors were not rerun and source files were not reread.")
     st.dataframe(report["rows"], use_container_width=True)
     import pandas as pd
     points = pd.DataFrame(report["rows"])
     if not points.empty:
-        st.scatter_chart(points, x="unannotated_masking_rate", y="residual_annotated_character_rate", color="policy")
+        points["detector_policy"] = points["detector"] + " / " + points["policy"]
+        st.scatter_chart(points, x="unannotated_masking_rate", y="residual_annotated_character_rate", color="detector_policy")
     st.caption("Lower is better on both axes. Annotation coverage is not safety; unannotated masking is not downstream training utility.")
     st.write("Unmet release requirements", report["unmet_requirements"])
     st.dataframe(report["evidence_links"], use_container_width=True)

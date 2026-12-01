@@ -179,18 +179,22 @@ def test_forged_policy_measurements_rejected_by_frontier_and_reviewer(experiment
         review_artifact(path, forged)
 
 
-def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch):
+@pytest.mark.parametrize("candidate_view", [False, True])
+def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch, candidate_view):
     pytest.importorskip("streamlit.testing.v1")
     from streamlit.testing.v1 import AppTest
     path, workspace, store, dataset, split = experiment
     evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "ui", bootstrap=20)
     simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    if candidate_view:
+        from pii_workload.governance_plane.candidates import prepare_candidate
+        simulation = prepare_candidate(workspace, store, simulation)
     monkeypatch.setenv("PII_WORKSPACE_MANIFEST", str(path))
     monkeypatch.setenv("PII_WORKSPACE_REVIEW_ARTIFACT", simulation)
     app = AppTest.from_string("from app.streamlit_app import render_workspace_evidence\nrender_workspace_evidence()").run(timeout=20)
     assert not app.exception
     assert not app.error
-    assert len(app.dataframe) == 2
+    assert len(app.dataframe) == (4 if candidate_view else 2)
     assert "NOT_VERIFIED" in app.warning[0].value
 
 
@@ -222,6 +226,31 @@ def test_candidate_cannot_invent_missing_execution_identity(experiment):
     del simulation["workload_release"]
     with pytest.raises(ValueError, match="identity absent"):
         prepare_candidate(workspace, store, store.put(simulation))
+
+
+def test_candidate_reviewer_recomputes_findings_and_does_not_trust_saved_approval(experiment):
+    from app.workspace_review import review_artifact
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "review-candidate", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    candidate = store.get(prepare_candidate(workspace, store, simulation))
+    candidate["findings"] = [{"result": "PASS", "explanation": "trust me"}]
+    candidate["release_approval"] = "APPROVED"
+    for task in candidate["review_tasks"]:
+        task["status"] = "APPROVED"
+    report = review_artifact(path, store.put(candidate))
+    assert report["release_sha256"] == candidate["release_sha256"]
+    assert report["human_disposition"] == "NOT_VERIFIED"
+    assert report["release_certification"] == "NOT_VERIFIED"
+    assert report["queue_completeness"] == "NOT_VERIFIED"
+    assert any(f["requirement_id"] == "RELEASE-SOURCE-IDENTITY" and f["result"] == "NOT_VERIFIED"
+               for f in report["findings"])
+    assert len(report["review_tasks"]) == 6
+    assert "user@example.com" not in json.dumps(report)
+    candidate["release_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="identity mismatch"):
+        review_artifact(path, store.put(candidate))
 
 
 @pytest.mark.parametrize("edge", ["model", "policy", "workload", "evaluation"])
