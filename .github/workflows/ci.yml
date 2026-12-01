@@ -39,6 +39,17 @@ jobs:
       - name: Run unit tests
         run: python -m pytest tests -q
 
+      - name: Verify standalone governance package
+        run: |
+          python -m pip wheel --no-deps . -w /tmp/pii-wheel
+          python -m venv /tmp/pii-installed
+          /tmp/pii-installed/bin/pip install /tmp/pii-wheel/*.whl
+          cd /tmp
+          /tmp/pii-installed/bin/pii-data-agent demo --directory /tmp/pii-installed-demo
+          /tmp/pii-installed/bin/python -I "$GITHUB_WORKSPACE/scripts/verify_packaged_first_use.py" /tmp/pii-installed/bin/pii-data-agent /tmp/pii-installed-first-use
+          /tmp/pii-installed/bin/python -I "$GITHUB_WORKSPACE/scripts/verify_guided_workspace.py" /tmp/pii-installed/bin/pii-data-agent /tmp/pii-installed-guided-workspace
+          /tmp/pii-installed/bin/python -I -c 'from pii_workload.governance_plane.prd_product_agent import evaluate_prd; from pii_workload.governance_plane.rfc_architecture_agent import evaluate_rfc; from pii_workload.governance_plane.contract_review import run_opencode_review; assert len(evaluate_prd({})) == 23; assert len(evaluate_rfc({})) == 13; assert run_opencode_review()[0] == "UNAVAILABLE"'
+
   app:
     name: Streamlit app lint and pytest
     runs-on: ubuntu-latest
@@ -62,7 +73,7 @@ jobs:
         run: python -m ruff check app tests/test_app_queries.py
 
       - name: Run app unit tests
-        run: python -m pytest tests/test_app_queries.py -q
+        run: python -m pytest tests/test_app_queries.py tests/test_workspace_experiments.py -q
 
   dbt-parse:
     name: dbt parse
@@ -107,3 +118,15 @@ jobs:
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
+
+  worker-image:
+    name: Worker image import contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build standalone worker
+        run: docker build -f docker/worker.Dockerfile -t pii-worker-ci .
+      - name: Verify packaged CLI, compatibility imports and canonical contracts
+        run: |
+          docker run --rm pii-worker-ci pii_workload --help
+          docker run --rm --entrypoint python pii-worker-ci -c "import ml.evaluate_pii_detectors; import ml.redaction_policy; import agent.contract_review; from pathlib import Path; assert all(Path(p).is_file() for p in ('prd.md', 'rfc.md', '.opencode/agents/prd-contract.md', '.opencode/agents/rfc-contract.md'))"

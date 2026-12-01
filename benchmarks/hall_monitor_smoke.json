@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "agent": "hall-monitor",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "session_id": "ses_dd0dda67effeTwdr58EW8IVAcI",
+  "review_sha256": "9d52569cd64d8c17041e1fa1ff9475da1fb29233264ff969cd39dcdda31e07ea",
+  "status": "UNAVAILABLE",
+  "provider_error": "provider.free-limit",
+  "http_status": 429,
+  "retry_after_ms": 82490000,
+  "completed_review": false,
+  "test_result": "271 passed, 2 skipped (Streamlit absent locally)",
+  "limitations": "No live narrative or independent approval. Packet elapsed time was explicitly labeled an estimate; acceptance claims are not attested. Explicit CLI integration, not an automatic watcher. Provider reset has not been verified as 7:15."
+}

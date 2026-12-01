@@ -1,0 +1,20 @@
+{
+  "task": "Connect diagnostic comparison to private annotation draft start or resume",
+  "bonsai": {
+    "session": "chatcmpl-TcaLUKbNQ38q0xzKwhT0WIRlOS75GUjs",
+    "finish_reason": "length",
+    "completion_tokens": 200,
+    "result": "NO_FINAL_ANSWER",
+    "parent_correction": "Rejected unfinished reasoning; wrote the two-sentence introduction directly. Never invent command syntax from model suggestions."
+  },
+  "lfm": {
+    "session": "chatcmpl-6ov9Sw4Y8rtfx9iDgvKRDtjqJFF693iI",
+    "finish_reason": "stop",
+    "result": "Selected annotation handoff but incorrectly claimed a prior session was required and missing export was a failure",
+    "parent_correction": "Annotation creates or resumes history. Evaluation export is deliberately absent. Reuse supplied history; otherwise suggest a private path under the sample. Sample binding rejects unrelated histories.",
+    "correction_session": "chatcmpl-5CKFbef9cTZs99qKt0thNnpYD0tX8i5t",
+    "correction_result": "Acknowledged new-history support and sample-binding requirement; this is feedback uptake, not evidence of general improvement"
+  },
+  "verified_parent_action": "Generated command followed through the CLI in test_preview_followup_compares_same_sample_and_policy; new uncertain drafts created without invented labels",
+  "scope": "Prompt correction cache, not model-weight training, benchmark reproduction, or independent usability acceptance"
+}

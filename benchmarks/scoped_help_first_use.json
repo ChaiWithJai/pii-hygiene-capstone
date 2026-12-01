@@ -1,0 +1,14 @@
+{
+  "application_commit": "144b8be0a320478cbf5dfe0df6df9a40d8941242",
+  "wheel_sha256": "1aa795d17766d8eff216d4104f87d4ceab208ad5fa090a410a4f8487b3b0ce1c",
+  "environment": "Fresh Python 3.12 venv; NumPy 2.5.5; wheel built from git archive; isolated Python outside checkout",
+  "status": "PASS",
+  "printed_handoffs_followed": ["discovery to preview", "preview to comparison", "comparison to annotation"],
+  "annotation_resume_verified": true,
+  "draft_comparison_verified": true,
+  "source_unchanged": true,
+  "discovery_seconds": 0.02737893399898894,
+  "sample_and_first_preview_seconds": 0.12185460399996373,
+  "summed_seven_cli_stages_seconds": 0.5367154949926771,
+  "limits": "Two synthetic examples, scripted answers. Timings exclude installation and human reading/decision time. Not unfamiliar-user acceptance, corpus accuracy, benchmark reproduction, or before/after speedup."
+}

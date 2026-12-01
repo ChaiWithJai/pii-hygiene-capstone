@@ -8,6 +8,14 @@ version = "0.1.0"
 description = "Local-first, CNCF-aligned multi-source PII hygiene, evaluation and agentic triage pipeline"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
+dependencies = ["numpy>=1.26,<3"]
+
+[project.scripts]
+pii-data-agent = "pii_workload.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["pii_workload*"]
 
 [tool.ruff]
 line-length = 100
@@ -18,7 +26,10 @@ exclude = [".venv", "data", "dbt_pii_hygiene/target", "dbt_pii_hygiene/dbt_packa
 select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
 ignore = ["E501"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "app", "common", "examples", "ingestion", "ml", "pii_workload", "scripts"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
-pythonpath = ["."]
+pythonpath = [".", "src"]

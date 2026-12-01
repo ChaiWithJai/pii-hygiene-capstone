@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "task": "RFC workload telemetry validation",
+  "decision_model": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+  "implementation_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+  "runtime_fingerprint": "b1-adfffbe",
+  "takeover_policy": {"elapsed_minutes": 30, "minimum_acceptance_fraction": 0.5},
+  "acceptance": {
+    "reject_bool_strings_none_and_subclasses": "PASS",
+    "reject_negative_nan_infinity_and_float_overflow": "PASS",
+    "accept_finite_nonnegative_numbers_including_zero": "PASS",
+    "integrate_shared_helper_in_rfc_duration_and_resource_checks": "PASS",
+    "incomplete_stage_measurements_cannot_produce_complete_total": "PASS"
+  },
+  "attempts": [
+    {"role": "decision", "result": "SELECTED_TELEMETRY_TASK", "completion_tokens": 448},
+    {"role": "implementation", "result": "REJECTED_TRUNCATED_NO_CODE", "completion_tokens": 1100},
+    {"role": "corrected_implementation", "result": "ACCEPTED_AFTER_FEEDBACK", "completion_tokens": 495}
+  ],
+  "corrections": [
+    "Use exact type(value), not isinstance, to reject bool and numeric subclasses",
+    "Telemetry must be float-representable; math.isfinite on huge ints raises OverflowError",
+    "Reuse the existing evidence_metrics helper rather than duplicate its definition",
+    "Zero is a valid measurement, so bool(value) is not a validity check",
+    "Unknown or invalid stage duration must not be hidden in a partial total"
+  ],
+  "reusable_context": "For numeric telemetry, require exact int/float, finite, nonnegative, float-representable. Zero is valid. Reject bool/subclasses/strings; catch OverflowError. Reuse pii_workload.runtime.evidence_metrics.valid_measurement. Do not treat a partial duration sum as a complete run total.",
+  "corrected_reference": "src/pii_workload/runtime/evidence_metrics.py:valid_measurement",
+  "integration": "agent/rfc_architecture_agent.py:profile_workload",
+  "verification_command": ".venv/bin/pytest -q tests/test_rfc_architecture_agent.py tests/test_evidence_metrics.py",
+  "verification_result": "32 passed",
+  "takeover_triggered": false,
+  "limitations": "Context-cache learning, not weight updates. Parent supplied corrections, integration and tests; the model did not independently complete the repository change."
+}

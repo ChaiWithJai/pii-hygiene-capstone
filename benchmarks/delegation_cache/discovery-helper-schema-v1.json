@@ -1,0 +1,12 @@
+{
+  "task": "Local aggregate-only discovery next-action selection",
+  "model": "LFM2.5-8B-A1B-Q4_K_M",
+  "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+  "failed_diagnostic_session": "chatcmpl-a5uI3Un8K9wk8ZVbWzErWOkE23jFpA5y",
+  "failure": "Returned confirm_text as the property name instead of the required choice property; rejected by admission",
+  "parent_correction": "Specify literal JSON shape and distinguish fixed property name from selectable value; do not coerce malformed answers",
+  "corrected_session": "chatcmpl-lGubVkNrU5WPjm4UC2v4fBpozDAfa7ZJ",
+  "corrected_status": "SUGGESTED",
+  "corrected_elapsed_seconds": 2.4330054659985763,
+  "limits": "Two synthetic rows and one available action. Proves live structured handoff only, not prioritization quality, user acceptance, model-weight learning or benchmark reproduction."
+}

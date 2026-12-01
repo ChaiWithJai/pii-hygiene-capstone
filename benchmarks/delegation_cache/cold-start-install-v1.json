@@ -1,0 +1,29 @@
+{
+  "task": "Correct the solo-user first installation instructions",
+  "observed_failure": "python absent; system python3 pip reports externally-managed-environment",
+  "decision_model": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+  "decision_response_id": "chatcmpl-RhY2Bov34uS4i4rM8AXJW7qa5EzbIB6W",
+  "decision": "Use a virtual environment, not a custom installer or Docker prerequisite",
+  "implementation_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+  "implementation_response_id": "chatcmpl-P5RJHuF1l3ojorv71iRM3pejFsRJSwn5",
+  "accepted_commands": [
+    "python3 -m venv .venv",
+    ". .venv/bin/activate",
+    "python -m pip install .",
+    "pii-data-agent prepare --source conversations.csv"
+  ],
+  "parent_corrections": [
+    "State POSIX shell and Python 3.12 with venv prerequisites explicitly",
+    "Reuse the installed environment for the demo instead of repeating global installation",
+    "Do not claim activation repairs system Python; it changes the current shell path"
+  ],
+  "failed_attempt": "Initial 150-token calls ended with length and no final answer; neither was accepted. Retried with 600 tokens.",
+  "distilled_rule": "Test the documented first command outside the development environment. Use interpreter-scoped pip in an isolated environment; never bypass system package protections.",
+  "verification": {
+    "environment": "Fresh Python 3.12 venv at /tmp/pii-first-install-G8CAvO/venv",
+    "result": "Installed package and ran private sample preparation from outside the checkout successfully",
+    "wheel_sha256": "295f9170ed13a8e3dc42a8c79fec9bd64a89f5a7d25ea56d4d752a4bcdff8cc3",
+    "limits": "Used cached dependencies and local synthetic CSV. Not a network-cold install, unseen-user usability test, or benchmark reproduction."
+  },
+  "scope": "Documentation assistance, not model training or evidence of improved model quality"
+}

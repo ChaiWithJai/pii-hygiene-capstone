@@ -1,0 +1,23 @@
+{
+  "task": "Reduce confirmed corpus sample-to-preview handoff by one command",
+  "bonsai": {
+    "session": "chatcmpl-UY2JoNcEZTXkJycRS0casaEtRRa1QJsK",
+    "finish_reason": "stop",
+    "result": "Suggested opt-in shortcut help preserving no-label/no-download/no-source-mutation limitations",
+    "parent_correction": "Shortened parser help; retained explicit limitations in README"
+  },
+  "lfm": {
+    "session": "chatcmpl-X9079iRITmsZYa6XPiv0QCaOTqXyrBwS",
+    "finish_reason": "length",
+    "completion_tokens": 500,
+    "result": "NO_FINAL_ANSWER",
+    "parent_correction": "Do not accept reasoning-only output as a review; parent implemented argument validation and no-overwrite tests"
+  },
+  "distilled_guidance": [
+    "Convenience flags must reject unsupported command/argument combinations before writing files",
+    "A confirmed text field is required; discovery suggestions are not silently accepted",
+    "Combine reversible local steps without implying labels, accuracy or release approval",
+    "Model response truncation is not a successful judgment"
+  ],
+  "scope": "Prompt feedback cache, not model-weight training or independent user acceptance"
+}

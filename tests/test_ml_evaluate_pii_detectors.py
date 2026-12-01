@@ -9,6 +9,53 @@ import pytest
 from ml import evaluate_pii_detectors as evaluation
 
 
+@pytest.mark.parametrize("staging", [True, False])
+def test_text_join_and_sample_are_batch_scoped(monkeypatch, staging):
+    queries = []
+    columns = {"document_key", "batch_id", "raw_text", "template_hash", "language", "domain"}
+    monkeypatch.setattr(evaluation, "_relation_columns", lambda *_: columns)
+    monkeypatch.setattr("common.db.table_exists", lambda conn, schema, table: schema != "staging" or staging)
+    monkeypatch.setattr("common.db.read_sql", lambda conn, sql, params: queries.append((sql, params)) or [])
+    assert evaluation._load_structured_documents(object(), 10, "requested") == []
+    sql, params = queries[0]
+    alias = "s" if staging else "r"
+    assert f"{alias}.batch_id = d.batch_id" in sql
+    assert "WHERE d.batch_id = %s" in sql
+    assert params == ("requested", 10)
+
+
+def test_spans_are_batch_scoped(monkeypatch):
+    queries = []
+    monkeypatch.setattr(evaluation, "_relation_columns", lambda *_: {
+        "document_key", "raw_entity_label", "start_offset", "end_offset", "batch_id"
+    })
+    monkeypatch.setattr("common.db.read_sql", lambda conn, sql, params: queries.append((sql, params)) or [])
+    assert evaluation._load_structured_spans(object(), ["shared-key"], "requested") == {}
+    assert "AND batch_id = %s" in queries[0][0]
+    assert queries[0][1] == (["shared-key"], "requested")
+
+
+def test_ocr_preserves_requested_batch(monkeypatch):
+    def read(conn, sql, params):
+        assert "WHERE batch_id = %s" in sql
+        assert params[0] == "requested"
+        return [("shared-key", page, "mail a@b.com", "a@b.com", "email", None, 0.9, "en", "test", "ocr")
+                for page in (1, 2)]
+
+    monkeypatch.setattr("common.db.table_exists", lambda *_: True)
+    monkeypatch.setattr(evaluation, "_relation_columns", lambda *_: {
+        "document_key", "extracted_text", "batch_id", "page_number", "extracted_value",
+        "raw_entity_label", "ocr_confidence", "language", "domain", "source_dataset_key"
+    })
+    monkeypatch.setattr("common.db.read_sql", read)
+    documents, _ = evaluation._load_unstructured_documents(object(), 10, "requested")
+    assert len(documents) == 2
+    assert documents[0].batch_id == "requested"
+    assert documents[0].template_hash == documents[1].template_hash
+    assert documents[0].document_key != documents[1].document_key
+    assert len(set(evaluation.groups_for_documents(documents))) == 1
+
+
 def _document(index: int, group: str) -> evaluation.EvaluatedDoc:
     text = f"Contact user{index}@example.com"
     start = text.index("user")

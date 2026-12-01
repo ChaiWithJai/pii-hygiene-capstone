@@ -1,0 +1,37 @@
+{
+  "purpose": "Identify an input-normalization ambiguity before attempting reconstruction of the missing corrected benchmark corpus",
+  "code_sha": "fcd477bc5602b3328466b935fc760cdd45cc667a",
+  "normalizer": {
+    "path": "ingestion/build_batches.py",
+    "working_file_sha256": "be4beacc4691b46f94bdcad3da2af146e0ea4ebeb481e754830aa1ce2d167d1a",
+    "has_uncommitted_user_edits": true,
+    "edited_by_this_audit": false,
+    "function": "_bio_spans"
+  },
+  "method": "Read the first 1000 JSONL rows per source in file order. Call current _bio_spans(tokens, ent_tags or labels or ner_tags, trailing_whitespaces). Compare its text to ''.join(tokens). Count rows and length differences only; no model calls, no normalization output saved, no training.",
+  "sources": [
+    {
+      "source": "spy_medical",
+      "file_sha256": "230f508921503c1ec6e352c420d639458d89c6cf658b9f0d8ea75bf014c6e15b",
+      "rows_scanned": 1000,
+      "string_token_rows": 1000,
+      "rows_with_matching_length_whitespace_flags": 10,
+      "text_differs_from_exact_concatenation": 1000,
+      "additional_characters_total": 472479,
+      "rows_with_empty_bio_spans": 0
+    },
+    {
+      "source": "spy_legal",
+      "file_sha256": "bb1337d1b289e3da63accc032d614330313fd700612792094a482266fcc389d9",
+      "rows_scanned": 1000,
+      "string_token_rows": 1000,
+      "rows_with_matching_length_whitespace_flags": 21,
+      "text_differs_from_exact_concatenation": 1000,
+      "additional_characters_total": 527628,
+      "rows_with_empty_bio_spans": 0
+    }
+  ],
+  "interpretation": "Whitespace reconstruction changes normalized text, span offsets and potentially template hashes and fold membership. Exact concatenation is a comparison convention, not universally established ground truth: some rows supply whitespace flags. This prefix audit does not establish the original corrected corpus's convention or prove its labels were wrong.",
+  "recovery_requirement": "Recover the original normalization recipe and ordered corrected corpus or independently establish per-source token spacing conventions before a clearly labeled new reconstruction. Do not silently replace the benchmark input with the current staged batch.",
+  "original_benchmark_reproduced": false
+}

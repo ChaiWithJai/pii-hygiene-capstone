@@ -4,7 +4,7 @@ FROM apache/airflow:2.10.5-python3.12
 
 USER root
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+ && apt-get install -y --no-install-recommends git tesseract-ocr tesseract-ocr-eng \
  && rm -rf /var/lib/apt/lists/*
 USER airflow
 
@@ -17,5 +17,5 @@ RUN pip install --no-cache-dir \
  && python3 -m venv /home/airflow/dbt-venv \
  && /home/airflow/dbt-venv/bin/pip install --no-cache-dir -r /tmp/requirements-dbt.txt
 
-ENV PYTHONPATH=/opt/pii \
+ENV PYTHONPATH=/opt/pii:/opt/pii/src \
     DBT_BINARY=/home/airflow/dbt-venv/bin/dbt

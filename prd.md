@@ -1,3 +1,222 @@
+# PRD: Agentic PII Dataset Engineering
+Contract version: workspace-2026-12-01. Status: implementation in progress.
+
+## Current product contract
+This amendment governs product framing; the retained capstone acceptance criteria below remain obligations, not claims of completion.
+
+The product is an agentic data workload helping ML teams research, construct, evaluate and govern training datasets containing potential PII. Teams bring their corpus, intended training use, privacy and utility requirements, optional detectors/checkpoints and acceptable risk thresholds. They adopt a project/workspace, not our pretrained model.
+
+The workflow is: research corpus → profile schemas, missingness, labels and risks → propose experiments → execute approved reproducible evaluations → compare privacy, utility and cost → route uncertainty to reviewers → recommend a versioned training-dataset release.
+
+Required workspace artifacts include the source manifest and rights evidence, intended-use contract, taxonomy, detector/policy registries, frozen dataset and split versions, experiment definitions, privacy–utility reports, review queue and release certification. Unknown or missing evidence remains NOT_VERIFIED. A quality gate, completed process, zero measured leakage or nondominated policy does not authorize release.
+
+Model fine-tuning is a reference consumer and dogfood proof: an ML team can produce its own training artifact without adopting our checkpoint. The published checkpoint benchmark must retain its exact corpus, held-out membership, model/policy identity and scoring definition; detector-only performance must never be reported as detector-plus-policy performance.
+
+## Product acceptance supplement
+### Solo-capstone first-use standard
+
+This is a solo builder's capstone, not an enterprise platform rollout. The product
+taste is immediate start and usefulness, like Vagrant, Ghostty or Terraform:
+installation → own corpus → understandable finding → one actionable next step.
+These are experience references, not requirements to copy their architectures.
+
+Implementation priority follows that connected journey. Benchmark recovery remains
+an obligation, but does not displace first-use work unless it blocks that journey.
+No new identity system, approval hierarchy or infrastructure dependency belongs on
+the local discovery path. Judge changes by attention saved and useful decisions
+enabled, not the number of agents, checks, documents or passing tests produced.
+
+A supervised helper gets a bounded preparation or review task; the maintainer
+verifies its evidence, corrects mistakes and retains the corrected example for
+reuse. Cached guidance is not proof of model improvement. If a delegated task has
+not reached half of its concrete acceptance checks within 30 minutes, the
+maintainer takes over. Helpers do not approve dataset release or invent labels.
+
+The skateboard must save the builder's attention, not expose orchestration work.
+A new user brings an unfamiliar, unlabeled corpus and reaches an understandable
+first finding without hand-writing manifests, experiment JSON, taxonomy mappings
+or risk thresholds. Unknown decisions restrict consequential actions, not harmless
+local discovery. The initial output prioritizes usable text, important data-quality
+problems and one justified next action; it is not a dump of checks or artifact hashes.
+
+A supervised preparation helper may suggest mappings and reversible preparation
+steps. Suggestions remain distinguishable from measured facts and approved changes.
+The user must be able to continue from discovery to an inspected, bounded experiment
+without the maintainer explaining the machinery. Human dataset disposition remains
+separate from routine local exploration; no new identity platform is a skateboard prerequisite.
+
+Judge this through an unfamiliar-corpus walkthrough: record time to first useful
+finding, maintainer interventions, confusing choices, and whether the user can
+explain the next decision and its limits. A synthetic demo, test count, CI pass or
+independent agent review is supporting evidence, not user acceptance. First-look
+discovery alone does not satisfy the complete journey. Preserve the original
+benchmark obligation separately; do not represent fixture results as reproduction.
+
+### Evaluation and release obligations
+
+- A second workspace can ingest its own supported corpus without editing core model-training code.
+- Evaluation consumes a frozen, validated split rather than inventing membership after results are observed.
+- Detector and policy outputs bind to exact workspace, source, dataset, split and implementation identities.
+- Privacy–utility plots identify annotation limitations and proxy metrics; downstream training utility requires separate measured evidence.
+- Research/planning agents may propose bounded experiments and create review tasks; deterministic controls enforce execution boundaries. Humans own final dataset disposition.
+- A reviewer traces release recommendations to evidence and unresolved obligations without reading agent transcripts.
+- Missingness, split-before-fitted-preprocessing, identical fixed splits, k-fold evidence, confidence intervals, slices, confusion/error analysis and operational tradeoffs remain mandatory ML judgments. A missing item is not waived by a high headline score.
+
+Verified runtime is local PostgreSQL; Snowflake, BigQuery, GCP and Kubernetes remain NOT_VERIFIED until their own runtime evidence exists. The million-document and OCR-volume capstone obligations below are not silently reduced to fixture scale.
+
+## Deterministic judge inventory
+The machine-readable block versions the existing capstone checks. The workspace supplement above is not yet fully covered by deterministic rules; existing judge success alone is not workspace release certification.
+
+```contract-inventory
+{
+  "schema_version": 1,
+  "contract": "prd",
+  "version": "workspace-2026-12-01.1",
+  "requirements": [
+    {
+      "requirement_id": "PRD-1.1-SCALE",
+      "title": "One million unique documents",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-11-multi-format-ingestion-and-1m-row-grain-verification"
+    },
+    {
+      "requirement_id": "PRD-1.1-SOURCES",
+      "title": "Multi-source and multi-format ingestion",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-11-multi-format-ingestion-and-1m-row-grain-verification"
+    },
+    {
+      "requirement_id": "PRD-1.1-GRAIN",
+      "title": "Separate document and span grains",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-11-multi-format-ingestion-and-1m-row-grain-verification"
+    },
+    {
+      "requirement_id": "PRD-1.2-OCR",
+      "title": "At least 500 OCR-processed files",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-12-high-variety-unstructured-document-extraction-and-provenance"
+    },
+    {
+      "requirement_id": "PRD-1.2-PROVENANCE",
+      "title": "Page-level OCR provenance",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-12-high-variety-unstructured-document-extraction-and-provenance"
+    },
+    {
+      "requirement_id": "PRD-1.3-LEAKAGE",
+      "title": "Zero quarantine leakage",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-13-automated-data-quality-gates-and-bad-record-quarantine"
+    },
+    {
+      "requirement_id": "PRD-1.3-CIRCUIT",
+      "title": "Batch quarantine circuit breaker",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-13-automated-data-quality-gates-and-bad-record-quarantine"
+    },
+    {
+      "requirement_id": "PRD-2.1-MISSINGNESS",
+      "title": "Missingness analysis and disposition",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-SPLIT-FIRST",
+      "title": "Split before preprocessing",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-FIXED-SPLITS",
+      "title": "Identical fixed group-aware splits",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-KFOLD",
+      "title": "K-fold evidence",
+      "severity": "MEDIUM",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-CI",
+      "title": "95 percent confidence intervals",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-SLICES",
+      "title": "Required slice analysis",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-ERRORS",
+      "title": "Confusion and error analysis",
+      "severity": "MEDIUM",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-OPS",
+      "title": "Operational trade-offs",
+      "severity": "MEDIUM",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.1-ATTRIBUTION",
+      "title": "Model and policy performance attribution",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-21-ml-annotation-and-best-practice-evaluation-loop"
+    },
+    {
+      "requirement_id": "PRD-2.2-ACTION",
+      "title": "Audited state-changing triage action",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#requirement-22-quality-gated-agentic-triage-and-action-execution"
+    },
+    {
+      "requirement_id": "PRD-3.1-REVIEW",
+      "title": "Reviewer-visible evidence",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-31-interactive-streamlit-reviewer-app"
+    },
+    {
+      "requirement_id": "PRD-3.1-DISPOSITION",
+      "title": "Human review disposition",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-31-interactive-streamlit-reviewer-app"
+    },
+    {
+      "requirement_id": "PRD-3.2-TARGETS",
+      "title": "Verified deployment targets",
+      "severity": "HIGH",
+      "source_reference": "prd.md#requirement-32-cncf-aligned-deployment-and-gcp-interoperability-verification"
+    },
+    {
+      "requirement_id": "PRD-WORKSPACE-001",
+      "title": "Second-workspace corpus adoption",
+      "severity": "HIGH",
+      "source_reference": "prd.md#product-acceptance-supplement"
+    },
+    {
+      "requirement_id": "PRD-RELEASE-001",
+      "title": "Evidence-backed human-approved dataset release",
+      "severity": "CRITICAL",
+      "source_reference": "prd.md#product-acceptance-supplement"
+    },
+    {
+      "requirement_id": "PRD-DOGFOOD-001",
+      "title": "Reference training workload reproduces benchmark",
+      "severity": "HIGH",
+      "source_reference": "prd.md#product-acceptance-supplement"
+    }
+  ]
+}
+```
+
+## Retained capstone specification
+
 [PRD] Multi-Source PII Hygiene, Verifiable Evaluation, and Agentic Triage Pipeline
 
 Summary: Build a CNCF-aligned Snowflake, dbt, and Airflow pipeline that processes over 1,000,000 structured and unstructured PII records, quarantines bad data, runs a reproducible ML evaluation loop, triggers audited agent actions, and shows results in a Streamlit app.
