@@ -107,3 +107,15 @@ jobs:
 
       - name: Validate Compose configuration
         run: docker compose config --quiet
+
+  worker-image:
+    name: Worker image import contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build standalone worker
+        run: docker build -f docker/worker.Dockerfile -t pii-worker-ci .
+      - name: Verify packaged CLI, compatibility imports and canonical contracts
+        run: |
+          docker run --rm pii-worker-ci pii_workload --help
+          docker run --rm --entrypoint python pii-worker-ci -c "import ml.evaluate_pii_detectors; import ml.redaction_policy; import agent.contract_review; from pathlib import Path; assert all(Path(p).is_file() for p in ('prd.md', 'rfc.md', '.opencode/agents/prd-contract.md', '.opencode/agents/rfc-contract.md'))"

@@ -4,10 +4,10 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app:/app/src
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+ && apt-get install -y --no-install-recommends git tesseract-ocr tesseract-ocr-eng \
  && rm -rf /var/lib/apt/lists/*
 
 COPY requirements-worker.txt /tmp/requirements-worker.txt
@@ -22,7 +22,11 @@ WORKDIR /app
 COPY common ./common
 COPY ingestion ./ingestion
 COPY ml ./ml
+COPY src ./src
+COPY examples ./examples
 COPY agent ./agent
+COPY .opencode/agents ./.opencode/agents
+COPY prd.md rfc.md ./
 COPY observability ./observability
 COPY scripts ./scripts
 COPY dbt_pii_hygiene ./dbt_pii_hygiene
