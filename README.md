@@ -6,6 +6,11 @@ The adoption unit is a workspace with an intended-use contract, source manifest,
 taxonomy, detector registry, risk thresholds, and frozen dataset/split artifacts—not
 a pretrained checkpoint. Model fine-tuning is a downstream dogfood workload.
 
+The reference training and benchmark implementation lives in
+`examples/post_training_privacy_filter/`; `ml.*` imports and commands remain
+compatibility adapters. Moving those scripts does not claim that their original
+checkpoint benchmark has been reproduced.
+
 **Refactor in progress:** workspace ingestion, quarantine, frozen splits and bounded
 regex evaluation are implemented, alongside two bounded masking simulations and a
 same-input privacy–utility-proxy frontier. Agent-led experiment planning and
