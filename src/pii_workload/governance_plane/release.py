@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 from pii_workload.data_plane.artifacts import ArtifactStore
+from pii_workload.data_plane.splits import verified_split_documents
 from pii_workload.workspace.manifest import SHA256, content_hash, identifier
 
 
@@ -82,6 +83,16 @@ def verify_tuple(release: ReleaseTuple, store: ArtifactStore) -> list[dict]:
                          "evidence_ref": digest,
                          "explanation": "mismatched fields: " + ", ".join(mismatches)
                          if mismatches else "artifact integrity and compatibility edges verified"})
+    try:
+        verified_split_documents(store, release.dataset_release, release.split_manifest_sha256,
+                                 release.workspace_id, release.workspace_manifest_sha256)
+        result, explanation = "PASS", "exact dataset membership and group isolation verified"
+    except FileNotFoundError:
+        result, explanation = "NOT_VERIFIED", "split or dataset document artifact absent"
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
+        result, explanation = "FAIL", f"invalid split membership: {error}"
+    findings.append({"requirement_id": "RELEASE-SPLIT-MEMBERSHIP", "result": result,
+                     "evidence_ref": release.split_manifest_sha256, "explanation": explanation})
     return findings
 
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import re
 import resource
 import sys
@@ -1248,7 +1249,9 @@ def _load_unstructured_documents(
                 raw_text=entry["text"],
                 language=entry["language"],
                 domain=entry["domain"],
-                template_hash=None,
+                template_hash=hashlib.sha256(
+                    json.dumps(["ocr-source-document", batch_id, document_key]).encode()
+                ).hexdigest(),
                 modality="ocr_perturbed_pdf",
                 source_dataset=entry["source_dataset"],
                 batch_id=batch_id,

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from pii_workload.data_plane.artifacts import ArtifactStore
-from pii_workload.data_plane.splits import freeze_split, template_group
+from pii_workload.data_plane.splits import freeze_split, template_group, verified_split_documents
 
 
 def test_templates_are_isolated_across_sources_and_stable(tmp_path):
@@ -21,6 +21,27 @@ def test_templates_are_isolated_across_sources_and_stable(tmp_path):
     digest = freeze_split(workspace, store, dataset_ref)
     assert freeze_split(workspace, store, dataset_ref) == digest
     split = store.get(digest)
+    partitions = verified_split_documents(store, dataset_ref, digest, "one", "a" * 64)
+    assert sum(map(len, partitions.values())) == 2
+    for mutation in ("foreign", "missing", "duplicate", "wrong_group", "leak", "wrong_count"):
+        changed = store.get(digest)
+        if mutation == "foreign":
+            changed["members"][0]["document_key"] = "not-in-dataset"
+        elif mutation == "missing":
+            changed["members"].pop()
+        elif mutation == "duplicate":
+            changed["members"].append(changed["members"][0])
+        elif mutation == "wrong_group":
+            changed["members"][0]["group_sha256"] = "0" * 64
+        elif mutation == "leak":
+            changed["members"][0]["partition"] = (
+                "test" if changed["members"][1]["partition"] != "test" else "validation"
+            )
+            changed["members"][0]["training_fold"] = None
+        else:
+            changed["partition_counts"]["test"] += 1
+        with pytest.raises(ValueError):
+            verified_split_documents(store, dataset_ref, store.put(changed), "one", "a" * 64)
     first, second = split["members"]
     assert first["partition"] == second["partition"]
     assert first["training_fold"] == second["training_fold"]

@@ -9,6 +9,56 @@ from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.workspace.manifest import Workspace, content_hash
 
 
+def verified_split_documents(store: ArtifactStore, dataset_ref: str, split_ref: str,
+                             workspace_id: str, manifest_sha256: str) -> dict[str, list[dict]]:
+    """Resolve exact dataset membership before any consumer scores or trains."""
+    dataset, split = store.get(dataset_ref), store.get(split_ref)
+    expected = {"workspace_id": workspace_id, "workspace_manifest_sha256": manifest_sha256}
+    for artifact, kind in ((dataset, "dataset"), (split, "split")):
+        if not isinstance(artifact, dict) or artifact.get("kind") != kind or any(
+            artifact.get(key) != value for key, value in expected.items()
+        ):
+            raise ValueError("split/dataset workspace scope mismatch")
+    if dataset.get("quality_gate") != "PASS" or split.get("dataset_release") != dataset_ref:
+        raise ValueError("split requires its exact passing dataset")
+    artifact = store.get(dataset["documents_sha256"])
+    if artifact.get("kind") != "documents" or artifact.get("workspace_id") != workspace_id:
+        raise ValueError("document artifact scope mismatch")
+    documents = artifact["documents"]
+    by_key = {doc["document_key"]: doc for doc in documents}
+    if not by_key or len(by_key) != len(documents):
+        raise ValueError("empty or duplicate dataset membership")
+    partitions = {name: [] for name in ("train", "validation", "test")}
+    seen, groups = set(), {}
+    folds = split.get("folds")
+    if type(folds) is not int or folds < 2:
+        raise ValueError("invalid training fold count")
+    for member in split["members"]:
+        key, partition = member["document_key"], member["partition"]
+        if key not in by_key or key in seen or partition not in partitions:
+            raise ValueError("split membership is foreign, duplicate or invalid")
+        seen.add(key)
+        group = template_group(by_key[key])
+        if member.get("group_sha256") != group:
+            raise ValueError("split group does not match dataset content")
+        fold = member.get("training_fold")
+        if partition == "train":
+            if type(fold) is not int or not 0 <= fold < folds:
+                raise ValueError("invalid training fold")
+        elif fold is not None:
+            raise ValueError("held-out member cannot have a training fold")
+        assignment = (partition, fold)
+        if group in groups and groups[group] != assignment:
+            raise ValueError("template group leaks across partitions or folds")
+        groups[group] = assignment
+        partitions[partition].append(by_key[key])
+    if seen != set(by_key):
+        raise ValueError("split membership is incomplete")
+    if split.get("partition_counts") != {key: len(value) for key, value in partitions.items()}:
+        raise ValueError("split partition counts mismatch")
+    return partitions
+
+
 def template_group(document: dict) -> str:
     """Conservative cross-source template identity; no corpus-fitted transform.
 

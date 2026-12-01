@@ -39,7 +39,8 @@ def test_ocr_preserves_requested_batch(monkeypatch):
     def read(conn, sql, params):
         assert "WHERE batch_id = %s" in sql
         assert params[0] == "requested"
-        return [("shared-key", 1, "mail a@b.com", "a@b.com", "email", None, 0.9, "en", "test", "ocr")]
+        return [("shared-key", page, "mail a@b.com", "a@b.com", "email", None, 0.9, "en", "test", "ocr")
+                for page in (1, 2)]
 
     monkeypatch.setattr("common.db.table_exists", lambda *_: True)
     monkeypatch.setattr(evaluation, "_relation_columns", lambda *_: {
@@ -48,8 +49,11 @@ def test_ocr_preserves_requested_batch(monkeypatch):
     })
     monkeypatch.setattr("common.db.read_sql", read)
     documents, _ = evaluation._load_unstructured_documents(object(), 10, "requested")
-    assert len(documents) == 1
+    assert len(documents) == 2
     assert documents[0].batch_id == "requested"
+    assert documents[0].template_hash == documents[1].template_hash
+    assert documents[0].document_key != documents[1].document_key
+    assert len(set(evaluation.groups_for_documents(documents))) == 1
 
 
 def _document(index: int, group: str) -> evaluation.EvaluatedDoc:

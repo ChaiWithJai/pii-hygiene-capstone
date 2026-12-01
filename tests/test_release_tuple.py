@@ -1,8 +1,10 @@
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
 from pii_workload.data_plane.artifacts import ArtifactStore
+from pii_workload.data_plane.splits import freeze_split
 from pii_workload.governance_plane.release import ReleaseTuple, review_readiness, verify_tuple
 
 
@@ -14,8 +16,9 @@ def release(tmp_path):
         return store.put({"schema_version": 1, "workspace_id": "one", "kind": kind,
                           "workspace_manifest_sha256": "a" * 64, **fields})
 
-    dataset = put("dataset")
-    split = put("split", dataset_release=dataset)
+    documents = put("documents", documents=[{"document_key": "doc", "text": "hello", "spans": []}])
+    dataset = put("dataset", documents_sha256=documents, quality_gate="PASS")
+    split = freeze_split(SimpleNamespace(workspace_id="one", manifest_sha256="a" * 64), store, dataset)
     model = put("model", dataset_release=dataset, split_manifest_sha256=split)
     policy = put("policy", model_release=model)
     workload = put("workload")
