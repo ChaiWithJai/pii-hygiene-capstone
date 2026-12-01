@@ -115,6 +115,8 @@ def run_opencode_review(
     findings: list[Finding],
     timeout_seconds: int = 180,
 ) -> tuple[str, str | None, str]:
+    if agent_name not in AGENTS:
+        raise ValueError("unknown contract agent")
     executable = shutil.which("opencode")
     if executable is None:
         return "UNAVAILABLE", None, "OpenCode CLI is not installed or not on PATH."
@@ -137,7 +139,7 @@ DETERMINISTIC FINDINGS
 """
     try:
         result = subprocess.run(
-            [executable, "run", "--format", "json", prompt],
+            [executable, "run", "--standalone", "--agent", f"{agent_name}-contract", "--format", "json", "--archived", prompt],
             cwd=project_root(),
             capture_output=True,
             text=True,

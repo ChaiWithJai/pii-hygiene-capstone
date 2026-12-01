@@ -82,3 +82,16 @@ def test_opencode_timeout_is_advisory(monkeypatch):
     assert status == "UNAVAILABLE"
     assert session_id is None
     assert "timed out" in narrative.lower()
+
+
+def test_opencode_selects_explicit_contract_agent(monkeypatch):
+    monkeypatch.setattr("agent.contract_review.shutil.which", lambda _: "/bin/opencode")
+
+    def run(command, **kwargs):
+        assert command[command.index("--agent") + 1] == "prd-contract"
+        assert "--standalone" in command
+        assert "--archived" in command
+        return subprocess.CompletedProcess(command, 0, '{"type":"text","text":"review"}', "")
+
+    monkeypatch.setattr("agent.contract_review.subprocess.run", run)
+    assert run_opencode_review("prd", "canonical", {}, [_finding("PASS")])[0] == "COMPLETED"

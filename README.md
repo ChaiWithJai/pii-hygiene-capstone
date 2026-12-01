@@ -82,6 +82,16 @@ and immutable review-task snapshot. Saved verdicts or task labels cannot establi
 authenticated approval or queue completeness. Source bytes are not reread by this
 read-only metadata view, so source verification remains explicitly unverified there.
 
+OpenCode narrative reviews select the persistent `prd-contract` and `rfc-contract`
+profiles under `.opencode/agents/`, with explicit deny-all tool permissions and
+separate prompts. The CLI uses a private server to avoid stale shared-server agent
+configuration. Profiles use the OpenCode V2 permission schema, verified with local
+2.4.2; see [OpenCode permissions](https://opencode.ai/docs/permissions/).
+This is tool-level restriction, not OS sandboxing: inherited process environment,
+provider configuration and automatic context still require separate isolation work.
+Provider limits or CLI failures leave narrative review `UNAVAILABLE`; deterministic
+findings remain authoritative and the advisory pipeline continues.
+
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;
 the pipeline can run with synthetic fixtures. Data and generated documents are intentionally
