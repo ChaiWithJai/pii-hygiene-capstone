@@ -40,20 +40,41 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors"])
+    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
     parser.add_argument("--detector")
     parser.add_argument("--eval-run-id")
     parser.add_argument("--bootstrap", type=int, default=1000)
+    parser.add_argument("--evaluation")
+    parser.add_argument("--policy")
+    parser.add_argument("--simulation", action="append")
     args = parser.parse_args(argv)
     if args.command == "detectors":
         from pii_workload.data_plane.experiments import builtin_detectors
         print(json.dumps(builtin_detectors()))
         return 0
+    if args.command == "policies":
+        from pii_workload.data_plane.policies import builtin_policies
+        print(json.dumps(builtin_policies()))
+        return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command in {"simulate", "frontier"}:
+        from pii_workload.data_plane.policies import privacy_utility_frontier, simulate_policy
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        if args.command == "simulate":
+            if not args.evaluation or not args.policy:
+                parser.error("simulate requires --evaluation and --policy")
+            digest = simulate_policy(workspace, store, args.evaluation, args.policy)
+        else:
+            if not args.simulation:
+                parser.error("frontier requires --simulation references")
+            digest = privacy_utility_frontier(store, args.simulation)
+        print(json.dumps({"artifact_sha256": digest, "human_approval": "NOT_VERIFIED"}))
+        return 0
     if args.command == "evaluate":
         from pii_workload.data_plane.experiments import evaluate_workspace
         if not all((args.dataset_release, args.split_manifest, args.detector, args.eval_run_id)):

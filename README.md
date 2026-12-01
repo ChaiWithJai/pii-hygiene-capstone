@@ -7,9 +7,10 @@ taxonomy, detector registry, risk thresholds, and frozen dataset/split artifacts
 a pretrained checkpoint. Model fine-tuning is a downstream dogfood workload.
 
 **Refactor in progress:** workspace ingestion, quarantine, frozen splits and bounded
-regex evaluation are implemented. Agent-led experiment planning, policy simulation,
-privacy–utility comparison and human-approved release certification are not yet a
-complete workspace workflow. The existing PostgreSQL/Airflow path remains available.
+regex evaluation are implemented, alongside two bounded masking simulations and a
+same-input privacy–utility-proxy frontier. Agent-led experiment planning and
+human-approved release certification are not yet a complete workspace workflow.
+The existing PostgreSQL/Airflow path remains available.
 
 ## Workspace evaluation
 
@@ -17,21 +18,36 @@ After installing the development dependencies and `pip install -e .`, use:
 
 ```bash
 pii-data-agent detectors
+pii-data-agent policies
 pii-data-agent validate --workspace path/to/workspace.json
 pii-data-agent ingest --workspace path/to/workspace.json
 pii-data-agent split --workspace path/to/workspace.json --dataset-release DATASET_SHA
 pii-data-agent evaluate --workspace path/to/workspace.json \
   --dataset-release DATASET_SHA --split-manifest SPLIT_SHA \
   --detector regex --eval-run-id experiment_001
+pii-data-agent simulate --workspace path/to/workspace.json \
+  --evaluation EVALUATION_SHA --policy mask_detected_spans
+pii-data-agent simulate --workspace path/to/workspace.json \
+  --evaluation EVALUATION_SHA --policy mask_flagged_document
+pii-data-agent frontier --workspace path/to/workspace.json \
+  --simulation SPAN_SIMULATION_SHA --simulation DOCUMENT_SIMULATION_SHA
 ```
 
-Declare the detector entry returned by `detectors` in the workspace before ingestion.
+Declare the detector and policy entries returned by `detectors` and `policies` in
+the workspace before ingestion.
 The implementation hash is checked before execution. Evaluation uses the exact
 frozen test membership; an empty test partition is an error, not permission to
 resplit after observing results. Artifacts remain under the workspace's
 `.pii/artifacts` directory. Detector metrics are not redaction-policy metrics and
 never constitute dataset-release approval. The synthetic end-to-end contract is
 exercised by `tests/test_workspace_experiments.py`.
+
+Policy simulations report residual **annotated** PII characters and the fraction
+of **unannotated** characters masked. Missing annotations limit privacy conclusions;
+unannotated masking is not a downstream training-utility measurement. Zero-denominator
+rates remain unknown. Neither a nondominated frontier point nor zero measured leakage
+authorizes release. These simulations preserve local inputs and do not export a
+redacted training dataset.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;

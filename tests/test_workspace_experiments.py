@@ -6,6 +6,11 @@ import pytest
 from pii_workload.__main__ import ingest, main
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.experiments import builtin_detectors, evaluate_workspace
+from pii_workload.data_plane.policies import (
+    builtin_policies,
+    privacy_utility_frontier,
+    simulate_policy,
+)
 from pii_workload.data_plane.splits import freeze_split
 from pii_workload.workspace.manifest import Workspace
 
@@ -23,7 +28,7 @@ def experiment(tmp_path):
                "human_approval_required": True, "sources": [{"id": "fixture", "path": "source.jsonl",
                "format": "jsonl", "sha256": hashlib.sha256(source).hexdigest(), "rights": "synthetic",
                "fields": {"id": "id", "text": "text", "spans": "spans"}}],
-               "taxonomy": {"email": "Email"}, "detectors": builtin_detectors(), "policies": [],
+               "taxonomy": {"email": "Email"}, "detectors": builtin_detectors(), "policies": builtin_policies(),
                "risk": {"max_leakage_rate": 0.01, "max_utility_loss": 0.3, "max_quarantine_rate": 0.05}}
     path = tmp_path / "workspace.json"
     path.write_text(json.dumps(payload))
@@ -69,3 +74,31 @@ def test_workspace_evaluate_cli(experiment, capsys):
                  "--split-manifest", split, "--detector", "regex", "--eval-run-id", "cli",
                  "--bootstrap", "20"]) == 0
     assert len(json.loads(capsys.readouterr().out)["evaluation_sha256"]) == 64
+
+
+def test_policy_simulation_and_frontier_share_frozen_inputs(experiment):
+    _, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "policy", bootstrap=20)
+    spans = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    whole = simulate_policy(workspace, store, evaluation, "mask_flagged_document")
+    assert store.get(spans)["residual_annotated_character_rate"] == 0
+    assert store.get(spans)["unannotated_masking_rate"] == 0
+    assert store.get(whole)["unannotated_masking_rate"] == 1
+    frontier = store.get(privacy_utility_frontier(store, [spans, whole]))
+    assert frontier["nondominated_simulations"] == [spans]
+    assert frontier["human_approval"] == "NOT_VERIFIED"
+    wrong = store.get(whole)
+    wrong["dataset_release"] = "0" * 64
+    with pytest.raises(ValueError, match="incomparable"):
+        privacy_utility_frontier(store, [spans, store.put(wrong)])
+
+
+def test_policy_rejects_predictions_for_different_input(experiment):
+    _, workspace, store, dataset, split = experiment
+    ref = evaluate_workspace(workspace, store, dataset, split, "regex", "policy", bootstrap=20)
+    evaluation = store.get(ref)
+    predictions = store.get(evaluation["predictions_sha256"])
+    predictions["documents"][0]["input_sha256"] = "0" * 64
+    evaluation["predictions_sha256"] = store.put(predictions)
+    with pytest.raises(ValueError, match="input hash"):
+        simulate_policy(workspace, store, store.put(evaluation), "mask_detected_spans")
