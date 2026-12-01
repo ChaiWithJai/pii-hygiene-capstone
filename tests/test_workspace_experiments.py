@@ -76,6 +76,42 @@ def test_workspace_evaluate_cli(experiment, capsys):
     assert len(json.loads(capsys.readouterr().out)["evaluation_sha256"]) == 64
 
 
+def test_corpus_profile_measures_raw_missingness_without_exposing_values(experiment):
+    from pii_workload.data_plane.profiling import profile_corpus
+    path, _, store, _, _ = experiment
+    source = b'not json\n{}\n{"id":null,"text":"  ","spans":[]}\n{"id":"private-id","text":"private text","spans":[{"label":"secret-label"}]}\n'
+    (path.parent / "source.jsonl").write_bytes(source)
+    manifest = json.loads(path.read_text())
+    manifest["sources"][0]["sha256"] = hashlib.sha256(source).hexdigest()
+    path.write_text(json.dumps(manifest))
+    workspace = Workspace.load(path)
+    digest = profile_corpus(workspace, store)
+    assert profile_corpus(workspace, store) == digest
+    report = store.get(digest)
+    measured = report["sources"][0]
+    assert measured["records"] == 4
+    assert measured["malformed_records"] == 1
+    assert measured["mapped_fields"]["id"]["absent"] == 1
+    assert measured["mapped_fields"]["id"]["null"] == 1
+    assert measured["mapped_fields"]["text"]["blank"] == 1
+    assert measured["empty_annotation_records"] == 1
+    assert measured["invalid_annotation_container_records"] == 1
+    assert measured["unknown_label_occurrences"] == 1
+    assert report["annotation_completeness"] == "NOT_VERIFIED"
+    assert all(value not in json.dumps(report) for value in ("private-id", "private text", "secret-label"))
+    (path.parent / "source.jsonl").write_text("mutated")
+    with pytest.raises(ValueError, match="source changed"):
+        profile_corpus(workspace, store)
+
+
+def test_profile_cli(experiment, capsys):
+    path, _, store, _, _ = experiment
+    assert main(["profile", "--workspace", str(path)]) == 0
+    report = store.get(json.loads(capsys.readouterr().out)["corpus_profile_sha256"])
+    assert report["records"] == 100
+    assert report["sources"][0]["known_label_occurrences"] == {"email": 100}
+
+
 def test_two_detectors_use_identical_frozen_test_inputs(experiment):
     _, workspace, store, dataset, split = experiment
     reports = [store.get(evaluate_workspace(workspace, store, dataset, split, detector, detector, bootstrap=20))

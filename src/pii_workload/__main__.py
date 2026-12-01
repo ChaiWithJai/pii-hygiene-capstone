@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["validate", "profile", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -61,6 +61,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "profile":
+        from pii_workload.data_plane.profiling import profile_corpus
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        print(json.dumps({"corpus_profile_sha256": profile_corpus(workspace, store)}))
+        return 0
     if args.command == "recommend":
         from pii_workload.governance_plane.candidates import prepare_candidate
         if not args.simulation or len(args.simulation) != 1:

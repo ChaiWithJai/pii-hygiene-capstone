@@ -70,6 +70,14 @@ execution identity prevents candidate creation; container identity and reviewer
 authentication remain explicitly unverified. A deterministic detector is labeled
 as an implementation artifact, not a trained checkpoint.
 
+Before preprocessing, run `pii-data-agent profile --workspace workspace.json`.
+It persists a content-addressed corpus profile with per-source record counts,
+mapped-field missingness/type counts, annotation-container validity and known-label
+inventory. It emits no raw text, identifiers or unknown label values. Empty
+annotations do not establish a PII-free negative; annotation completeness remains
+`NOT_VERIFIED`. This is measured input for research planning, not an implemented
+autonomous planning loop or a replacement for quarantine and split validation.
+
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
 (`PII_WORKSPACE_MANIFEST`) and a release-candidate, simulation or frontier hash
 (`PII_WORKSPACE_REVIEW_ARTIFACT`, or entered in the panel). Mount the workspace
