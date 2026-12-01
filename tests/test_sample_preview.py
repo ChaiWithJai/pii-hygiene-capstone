@@ -1,9 +1,9 @@
 import hashlib
-import json
-import stat
 import html
+import json
 import re
 import shlex
+import stat
 
 import pytest
 
