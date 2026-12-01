@@ -187,7 +187,11 @@ def main(argv: list[str] | None = None) -> int:
                           "continuation": "Pass --review-state with this state hash to retain these decisions on the next command"}))
         return 0
     if args.command == "research":
-        from pii_workload.agent_plane.research import collect_proposal, render_handoff, research_corpus
+        from pii_workload.agent_plane.research import (
+            collect_proposal,
+            render_handoff,
+            research_corpus,
+        )
         if bool(args.proposal) == args.interactive:
             parser.error("research requires exactly one of --proposal or --interactive")
         try:
