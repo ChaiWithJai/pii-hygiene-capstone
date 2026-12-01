@@ -3,6 +3,7 @@
 import html
 import json
 import os
+import shlex
 
 from pii_workload.data_plane.discovery import discover
 
@@ -22,6 +23,8 @@ def prepare_sample(source, text_field, directory):
     measurements = {key: report[key] for key in ("records_scanned", "malformed_records", "duplicate_records", "sample_limited")}
     measurements["selected_field"] = next(field for field in report["fields"] if field["name"] == text_field)
     cards = []
+    continuation = shlex.join(["pii-data-agent", "annotate", "--sample", str(directory.resolve() / "sample.json"),
+                               "--directory", str(directory.resolve() / "annotations")])
     for item in report["review_sample"]:
         text = item["text"]
         excerpt = text[:4000]
@@ -48,6 +51,8 @@ def prepare_sample(source, text_field, directory):
         '<p>If the field is wrong, repeat preparation with a different field and a new output directory. '
         'If it is right, use these examples to define annotation needs before measuring detector quality. '
         'This page does not save decisions or create labels.</p>'
+        '<h2>Start annotating these examples</h2><p>Run this locally to mark sensitive text and save resumable drafts. '
+        'Unknowns stay unknown; nothing is exported for evaluation.</p><pre>' + html.escape(continuation) + '</pre>'
         + '<details><summary>Measured first look</summary><pre>' + html.escape(json.dumps(measurements, indent=2)) + '</pre></details>'
         '<p>No source rows were changed, no experiment started and nothing was sent to a model. '
         'Training suitability and release approval remain unverified.</p></body></html>'

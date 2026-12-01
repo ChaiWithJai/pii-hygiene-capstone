@@ -50,6 +50,23 @@ folder private. Files have owner-only permissions; existing directories are not
 overwritten. The sample is not random or representative and must not be used as
 an evaluation set. The page does not save decisions or invent labels.
 
+To do annotation work on those examples, rather than lose your inspection notes:
+
+```bash
+pii-data-agent annotate --sample corpus-review/sample.json --directory corpus-review/annotations
+```
+
+The terminal shows each full example. `mark` asks for exact sensitive text and your
+label; repeated text requires choosing its occurrence. `undo` removes the last
+mark while retaining prior revisions. `done` completes a marked
+example, while `none` explicitly records a reviewed empty example. Both require
+your review scope. `uncertain` and `skip` never become negative labels. `q` quits;
+repeat the command to resume; completed examples offer `reopen` for corrections.
+Each change saves a private revision without copying
+raw text again. Keep the original sample unchanged. These are human annotation
+drafts, not automatically accepted labels: taxonomy mapping and an evaluation-data
+export remain unimplemented. Do not use this length-selected sample as a benchmark.
+
 After inspecting examples, the explicit workspace flow below supports reproducible
 evaluations. Guided transition from inspection to a confirmed workspace remains
 unfinished; no labels or risk thresholds are inferred.
