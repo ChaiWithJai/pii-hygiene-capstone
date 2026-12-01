@@ -57,6 +57,7 @@ TAB_LABELS = (
     "High-variety source traceability",
     "Agent actions & review queue",
     "PRD/RFC contract agents",
+    "Workspace release evidence",
 )
 
 # ---------------------------------------------------------------------------
@@ -2012,6 +2013,36 @@ def render_contract_agents(cache_key: str) -> None:
             st.success("No OPEN tasks remain; rerun final certification to capture this state.")
 
 
+def render_workspace_evidence() -> None:
+    from app.workspace_review import review_artifact
+
+    st.subheader("Workspace release evidence")
+    manifest = os.getenv("PII_WORKSPACE_MANIFEST")
+    if not manifest:
+        st.info("Configure PII_WORKSPACE_MANIFEST to review a local workspace's immutable artifacts.")
+        return
+    digest = st.text_input("Policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
+    if not digest:
+        return
+    try:
+        report = review_artifact(Path(manifest), digest)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        st.error(f"Workspace evidence could not be verified: {redact_secrets(error)}")
+        return
+    st.warning("Release certification: NOT_VERIFIED. This panel cannot approve a dataset.")
+    st.caption("Artifact identities and input bindings verified; measurements were not re-executed and source files were not reread.")
+    st.dataframe(report["rows"], use_container_width=True)
+    import pandas as pd
+    points = pd.DataFrame(report["rows"])
+    if not points.empty:
+        st.scatter_chart(points, x="unannotated_masking_rate", y="residual_annotated_character_rate", color="policy")
+    st.caption("Lower is better on both axes. Annotation coverage is not safety; unannotated masking is not downstream training utility.")
+    st.write("Unmet release requirements", report["unmet_requirements"])
+    st.dataframe(report["evidence_links"], use_container_width=True)
+    st.download_button("Download metadata-only review", json.dumps(report, indent=2),
+                       file_name="workspace-review.json", mime="application/json")
+
+
 def main() -> None:
     """Entry point; Streamlit executes this module as ``__main__``."""
     if st is None:
@@ -2027,7 +2058,7 @@ def main() -> None:
     cache_key = load_cache_key()
     render_sidebar(cache_key)
     render_header(cache_key)
-    tab_health, tab_risk, tab_trace, tab_agent, tab_contract = st.tabs(list(TAB_LABELS))
+    tab_health, tab_risk, tab_trace, tab_agent, tab_contract, tab_workspace = st.tabs(list(TAB_LABELS))
     with tab_health:
         render_pipeline_health(cache_key)
     with tab_risk:
@@ -2038,6 +2069,8 @@ def main() -> None:
         render_agent_actions(cache_key)
     with tab_contract:
         render_contract_agents(cache_key)
+    with tab_workspace:
+        render_workspace_evidence()
 
 
 if __name__ == "__main__":

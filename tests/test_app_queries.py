@@ -254,7 +254,7 @@ def test_airflow_url_uses_documented_local_port():
 def test_required_tab_labels():
     module = _module()
     labels = list(module.TAB_LABELS)
-    assert len(labels) == 5
+    assert len(labels) == 6
     joined = " ".join(labels).lower()
     assert "1m+" in joined
     assert "pipeline" in joined
@@ -262,6 +262,7 @@ def test_required_tab_labels():
     assert "traceability" in joined
     assert "review queue" in joined
     assert "contract agents" in joined
+    assert "workspace release evidence" in joined
 
 
 def test_dbt_badge_labels_are_textual():

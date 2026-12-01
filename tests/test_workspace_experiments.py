@@ -128,3 +128,35 @@ def test_training_consumer_rejects_foreign_split(experiment):
     altered["members"][0]["document_key"] = "foreign"
     with pytest.raises(ValueError, match="membership"):
         load_workspace_inputs(path, dataset, store.put(altered))
+
+
+def test_reviewer_projection_is_metadata_only_and_never_certifies(experiment):
+    from app.workspace_review import review_artifact
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "review", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    frontier = privacy_utility_frontier(store, [simulation])
+    report = review_artifact(path, frontier)
+    assert report["artifact_graph"] == "VERIFIED"
+    assert report["release_certification"] == "NOT_VERIFIED"
+    assert report["rows"][0]["residual_annotated_character_rate"] == 0
+    assert "user@example.com" not in json.dumps(report)
+    assert report["measurement_reexecution"] == "NOT_PERFORMED"
+    assert report["unmet_requirements"]
+    with pytest.raises(ValueError, match="select"):
+        review_artifact(path, dataset)
+
+
+def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch):
+    pytest.importorskip("streamlit.testing.v1")
+    from streamlit.testing.v1 import AppTest
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "ui", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    monkeypatch.setenv("PII_WORKSPACE_MANIFEST", str(path))
+    monkeypatch.setenv("PII_WORKSPACE_REVIEW_ARTIFACT", simulation)
+    app = AppTest.from_string("from app.streamlit_app import render_workspace_evidence\nrender_workspace_evidence()").run(timeout=20)
+    assert not app.exception
+    assert not app.error
+    assert len(app.dataframe) == 2
+    assert "NOT_VERIFIED" in app.warning[0].value

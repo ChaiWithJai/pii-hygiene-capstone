@@ -62,7 +62,7 @@ jobs:
         run: python -m ruff check app tests/test_app_queries.py
 
       - name: Run app unit tests
-        run: python -m pytest tests/test_app_queries.py -q
+        run: python -m pytest tests/test_app_queries.py tests/test_workspace_experiments.py -q
 
   dbt-parse:
     name: dbt parse

@@ -54,6 +54,13 @@ rates remain unknown. Neither a nondominated frontier point nor zero measured le
 authorizes release. These simulations preserve local inputs and do not export a
 redacted training dataset.
 
+The Streamlit **Workspace release evidence** tab reads a configured local manifest
+(`PII_WORKSPACE_MANIFEST`) and a simulation/frontier hash
+(`PII_WORKSPACE_REVIEW_ARTIFACT`, or entered in the panel). Mount the workspace
+read-only into the app container and use its container-local manifest path. The
+panel exposes metadata and artifact references, not raw corpus text, and does not
+provide dataset-approval controls. Its graph checks are not measurement re-execution.
+
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;
 the pipeline can run with synthetic fixtures. Data and generated documents are intentionally
