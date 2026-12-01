@@ -15,6 +15,23 @@ Model fine-tuning is a reference consumer and dogfood proof: an ML team can prod
 ## Product acceptance supplement
 ### Solo-capstone first-use standard
 
+This is a solo builder's capstone, not an enterprise platform rollout. The product
+taste is immediate start and usefulness, like Vagrant, Ghostty or Terraform:
+installation → own corpus → understandable finding → one actionable next step.
+These are experience references, not requirements to copy their architectures.
+
+Implementation priority follows that connected journey. Benchmark recovery remains
+an obligation, but does not displace first-use work unless it blocks that journey.
+No new identity system, approval hierarchy or infrastructure dependency belongs on
+the local discovery path. Judge changes by attention saved and useful decisions
+enabled, not the number of agents, checks, documents or passing tests produced.
+
+A supervised helper gets a bounded preparation or review task; the maintainer
+verifies its evidence, corrects mistakes and retains the corrected example for
+reuse. Cached guidance is not proof of model improvement. If a delegated task has
+not reached half of its concrete acceptance checks within 30 minutes, the
+maintainer takes over. Helpers do not approve dataset release or invent labels.
+
 The skateboard must save the builder's attention, not expose orchestration work.
 A new user brings an unfamiliar, unlabeled corpus and reaches an understandable
 first finding without hand-writing manifests, experiment JSON, taxonomy mappings

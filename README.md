@@ -49,6 +49,23 @@ sample command. This concatenates without separators and records that conversion
 it does not infer spacing, annotation offsets, labels, or values for placeholders.
 Mixed-type arrays and empty results are not usable text samples.
 
+The first-look output offers a ready-to-copy command for each candidate. Choose
+the field you intend to inspect; length ordering is not endorsement. Names such
+as `masked_text` trigger a warning because transformed text can hide the original
+detector problem, but field names alone do not prove meaning. For example:
+
+```bash
+pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review --preview
+```
+
+Open `corpus-review/regex-preview/review.html` to see original versus masked text.
+The opt-in `--preview` runs the fixed local regex detector and span masking immediately;
+no annotations or model download are needed. Omit it to inspect the sample without
+running a detector. No accuracy or release-safety claim is made.
+
+<details>
+<summary>Optional: use an existing local model to suggest what to investigate</summary>
+
 If you already run a local OpenAI-compatible model server, an optional preparation
 helper can suggest which measured issue to investigate first:
 
@@ -65,19 +82,7 @@ priority is advisory, not verified. All measured warnings remain visible. A
 timeout or invalid response is saved as `UNAVAILABLE`, and ordinary discovery
 remains useful. No model server is required unless you opt into this command.
 
-The first-look output offers a ready-to-copy command for each candidate. Choose
-the field you intend to inspect; length ordering is not endorsement. Names such
-as `masked_text` trigger a warning because transformed text can hide the original
-detector problem, but field names alone do not prove meaning. For example:
-
-```bash
-pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review --preview
-```
-
-Open `corpus-review/regex-preview/review.html` to see original versus masked text.
-The opt-in `--preview` runs the fixed local regex detector and span masking immediately;
-no annotations or model download are needed. Omit it to inspect the sample without
-running a detector. No accuracy or release-safety claim is made.
+</details>
 
 The preview includes a ready-to-copy comparison command. It runs both local
 baselines on the same sample with the same masking policy and shows changed

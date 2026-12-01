@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import argparse
 import csv
 import json
 import shlex
 from pathlib import Path
 
+from pii_workload.cli import build_parser
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.connectors import normalize
 from pii_workload.data_plane.splits import freeze_split
@@ -41,43 +41,7 @@ def ingest(path: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["review", "preview", "annotate", "init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
-    parser.add_argument("--execution")
-    parser.add_argument("--review-state", help="Prior local decision snapshot; omit to start a separate review")
-    parser.add_argument("--task")
-    parser.add_argument("--status", choices=["OPEN", "APPROVED", "DISMISSED", "ESCALATED"])
-    parser.add_argument("--reason")
-    parser.add_argument("--sample", type=Path, help="Private preparation sample.json for annotation")
-    parser.add_argument("--annotations", type=Path, help="Saved annotation revision directory for preview inspection only")
-    parser.add_argument("--compare", action="store_true", help="Compare both local baselines on the same preview sample and policy")
-    parser.add_argument("--sample-sha256", help="Expected preview sample identity")
-    parser.add_argument("--annotation-sha256", help="Expected annotation revision identity")
-    parser.add_argument("--directory", type=Path, help="New directory for init or demo")
-    parser.add_argument("--source", type=Path)
-    parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
-    parser.add_argument("--join-tokens", action="store_true", help="Explicitly concatenate a string-array text field without separators")
-    parser.add_argument("--preview", action="store_true",
-                        help="With prepare --source, create a private sample and run local regex/span masking; no accuracy measurement")
-    parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
-    parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
-    parser.add_argument("--interactive", action="store_true", help="Guide init or research decisions before preparing a workspace or plan")
-    parser.add_argument("--workspace", type=Path)
-    parser.add_argument("--dataset-release")
-    parser.add_argument("--split-manifest")
-    parser.add_argument("--detector")
-    parser.add_argument("--eval-run-id")
-    parser.add_argument("--bootstrap", type=int, default=1000)
-    parser.add_argument("--evaluation")
-    parser.add_argument("--policy")
-    parser.add_argument("--simulation", action="append")
-    parser.add_argument("--profile")
-    parser.add_argument("--proposal", type=Path)
-    parser.add_argument("--plan")
-    parser.add_argument("--approve-plan")
-    parser.add_argument("--endpoint")
-    parser.add_argument("--model")
-    parser.add_argument("--helper-report", type=Path, help="New JSON receipt for optional local discovery helper")
+    parser = build_parser()
     args = parser.parse_args(argv)
     if args.helper_report and args.command != "prepare":
         parser.error("--helper-report is supported only by prepare --source")
