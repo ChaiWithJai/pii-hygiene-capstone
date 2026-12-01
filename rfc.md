@@ -1,3 +1,123 @@
+# RFC: Workspace-Based Agentic PII Data Workloads
+Contract version: workspace-2026-12-01. Status: implementation in progress.
+
+## Current architecture contract
+This amendment supersedes deployment assertions in the retained design below. PostgreSQL is the verified warehouse. Snowflake/CNCF/GCP mappings are intended targets, not demonstrated portability or zero-change migration guarantees.
+
+Three planes separate authority:
+1. Data plane: connectors, OCR/provenance, normalization, quality/quarantine, frozen splits, bounded evaluation, policy simulation and immutable artifacts.
+2. Agent plane: corpus research, experiment proposals, approved execution orchestration, comparison, triage and release recommendations.
+3. Governance plane: deterministic contracts, persistent PRD/RFC judges, evidence, human review and release certification.
+
+Agents operate around the deterministic data plane. Corpus content is untrusted data, not instructions. Advisory narrative failure must not discard deterministic findings; deterministic execution failure must not be hidden behind exit zero. No model or judge may certify a dataset safe.
+
+## Required execution and evidence contracts
+The existing warehouse graph remains ingest → OCR → load → dbt run/test → ML evaluation → preliminary PRD/RFC review → triage → summary → final PRD/RFC review. Preparation and document-generation stages are measured too. Host and Airflow use one stage plan; CI must verify the same contracts.
+
+Workspace experiments consume immutable dataset/split artifacts. References must verify both content integrity and graph closure: exact member sets, group isolation, workspace identity and artifact compatibility. Hash-shaped strings or matching version labels are insufficient.
+
+Release compatibility binds workspace manifest, sources/rights, dataset, split, detector/model, policy, workload code/container/schema, evaluation and evidence. Evaluation outputs preserve metric scope, prediction membership and implementation identity. Human decisions bind to the exact release candidate; escalation is unresolved, not approval. Re-certification after decisions preserves prior evidence.
+
+Build-to-disposition profiling records code and dirty-state identity, data/model/policy hashes, stage attempts including failures, elapsed time and available CPU/RAM. Process resource scope must be stated; remote warehouse/GPU resources and human waiting cannot be inferred from child-process measurements. Before/after comparisons require equivalent inputs and workloads.
+
+Fine-tuning belongs under an example consumer such as examples/post_training_privacy_filter, not at the product center. Compatibility adapters may preserve old imports during migration but must not create competing implementations.
+
+## Verification status
+Workspace ingestion, frozen splits, bounded regex evaluation, two policy simulations and a proxy frontier exist. Full agent-led workspace planning, authenticated human release certification, reviewer UI integration, cloud verification and reproduction of the original checkpoint benchmark remain incomplete.
+
+## Deterministic judge inventory
+This inventory covers the existing architecture judges. New workspace trust-boundary and release requirements above require additional deterministic coverage before the architecture can be certified.
+
+```contract-inventory
+{
+  "schema_version": 1,
+  "contract": "rfc",
+  "version": "workspace-2026-12-01.1",
+  "requirements": [
+    {
+      "requirement_id": "RFC-COMP-001",
+      "title": "Required runtime components",
+      "severity": "HIGH",
+      "source_reference": "Proposal: five-layer containerized architecture"
+    },
+    {
+      "requirement_id": "RFC-SEQ-001",
+      "title": "Quality-gated runtime sequence",
+      "severity": "CRITICAL",
+      "source_reference": "Implementation Plan: Airflow task graph"
+    },
+    {
+      "requirement_id": "RFC-TRUST-001",
+      "title": "Validated-only agent trust boundary",
+      "severity": "CRITICAL",
+      "source_reference": "Data Quality Gates and Quarantine Architecture"
+    },
+    {
+      "requirement_id": "RFC-GRAIN-001",
+      "title": "Document/span/extraction grain isolation",
+      "severity": "HIGH",
+      "source_reference": "Data Model and Data Dictionary"
+    },
+    {
+      "requirement_id": "RFC-DBT-001",
+      "title": "dbt gate blocks downstream action",
+      "severity": "CRITICAL",
+      "source_reference": "dbt Tests and Circuit Breaker"
+    },
+    {
+      "requirement_id": "RFC-IDEM-001",
+      "title": "Idempotent state-changing actions",
+      "severity": "HIGH",
+      "source_reference": "Agentic Action Architecture and Audit Logging"
+    },
+    {
+      "requirement_id": "RFC-ACTION-001",
+      "title": "Explicit action allowlist",
+      "severity": "CRITICAL",
+      "source_reference": "Deterministic Precondition and Policy Matrix"
+    },
+    {
+      "requirement_id": "RFC-OBS-001",
+      "title": "End-to-end runtime observability",
+      "severity": "MEDIUM",
+      "source_reference": "Proposal and Operational Trade-Offs"
+    },
+    {
+      "requirement_id": "RFC-ART-001",
+      "title": "Durable versioned evidence artifacts",
+      "severity": "HIGH",
+      "source_reference": "Immutable Artifact Storage and Provenance"
+    },
+    {
+      "requirement_id": "RFC-PORT-001",
+      "title": "Portability claims match verified runtime",
+      "severity": "HIGH",
+      "source_reference": "Summary and Proposal"
+    },
+    {
+      "requirement_id": "RFC-WORKSPACE-001",
+      "title": "Workspace execution and release graph closure",
+      "severity": "CRITICAL",
+      "source_reference": "rfc.md#required-execution-and-evidence-contracts"
+    },
+    {
+      "requirement_id": "RFC-IDENTITY-001",
+      "title": "Detector policy and workload identity binding",
+      "severity": "CRITICAL",
+      "source_reference": "rfc.md#required-execution-and-evidence-contracts"
+    },
+    {
+      "requirement_id": "RFC-HUMAN-001",
+      "title": "Authenticated release-scoped human certification",
+      "severity": "CRITICAL",
+      "source_reference": "rfc.md#required-execution-and-evidence-contracts"
+    }
+  ]
+}
+```
+
+## Retained capstone specification
+
 [RFC] Multi-Source PII Hygiene, Verifiable Evaluation, and Agentic Triage Architecture
 
 Summary: Design a CNCF-aligned Snowflake, dbt, and Apache Airflow pipeline that processes over 1.6 million structured and unstructured PII records, enforces quarantine quality gates, runs a leak-free ML evaluation loop, executes audited agent actions, renders results in Streamlit, and documents a verified GCP interoperability path.

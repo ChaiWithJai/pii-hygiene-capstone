@@ -38,11 +38,13 @@ def _by_id(findings: list) -> dict:
     return {item.requirement_id: item for item in findings}
 
 
-def test_inventory_is_versioned_unique_and_all_checks_pass() -> None:
+def test_inventory_retains_unverified_workspace_obligations() -> None:
     assert len({req.requirement_id for req in RFC_REQUIREMENTS}) == len(RFC_REQUIREMENTS)
     findings = evaluate_rfc(_complete_evidence())
-    assert len(findings) == len(RFC_REQUIREMENTS) == 10
-    assert {finding.result for finding in findings} == {"PASS"}
+    assert len(findings) == len(RFC_REQUIREMENTS) == 13
+    pending = {"RFC-WORKSPACE-001", "RFC-IDENTITY-001", "RFC-HUMAN-001"}
+    assert {item.requirement_id for item in findings if item.result == "NOT_VERIFIED"} == pending
+    assert all(item.result == "PASS" for item in findings if item.requirement_id not in pending)
     assert all(finding.source_reference for finding in findings)
 
 

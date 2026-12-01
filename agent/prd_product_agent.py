@@ -10,37 +10,9 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from agent.contract_types import Finding, Requirement, finding, nested, overall_verdict
+from agent.requirement_inventory import load_inventory
 
-INVENTORY_VERSION = "prd-2026-11-26.v1"
-
-
-def _req(requirement_id: str, title: str, severity: Any, anchor: str) -> Requirement:
-    return Requirement(requirement_id, title, severity, f"prd.md#{anchor}")
-
-
-_ML = "requirement-21-ml-annotation-and-best-practice-evaluation-loop"
-PRD_REQUIREMENTS: tuple[Requirement, ...] = (
-    _req("PRD-1.1-SCALE", "One million unique documents", "CRITICAL", "requirement-11-multi-format-ingestion-and-1m-row-grain-verification"),
-    _req("PRD-1.1-SOURCES", "Multi-source and multi-format ingestion", "HIGH", "requirement-11-multi-format-ingestion-and-1m-row-grain-verification"),
-    _req("PRD-1.1-GRAIN", "Separate document and span grains", "CRITICAL", "requirement-11-multi-format-ingestion-and-1m-row-grain-verification"),
-    _req("PRD-1.2-OCR", "At least 500 OCR-processed files", "HIGH", "requirement-12-high-variety-unstructured-document-extraction-and-provenance"),
-    _req("PRD-1.2-PROVENANCE", "Page-level OCR provenance", "HIGH", "requirement-12-high-variety-unstructured-document-extraction-and-provenance"),
-    _req("PRD-1.3-LEAKAGE", "Zero quarantine leakage", "CRITICAL", "requirement-13-automated-data-quality-gates-and-bad-record-quarantine"),
-    _req("PRD-1.3-CIRCUIT", "Batch quarantine circuit breaker", "CRITICAL", "requirement-13-automated-data-quality-gates-and-bad-record-quarantine"),
-    _req("PRD-2.1-MISSINGNESS", "Missingness analysis and disposition", "HIGH", _ML),
-    _req("PRD-2.1-SPLIT-FIRST", "Split before preprocessing", "CRITICAL", _ML),
-    _req("PRD-2.1-FIXED-SPLITS", "Identical fixed group-aware splits", "CRITICAL", _ML),
-    _req("PRD-2.1-KFOLD", "K-fold evidence", "MEDIUM", _ML),
-    _req("PRD-2.1-CI", "95 percent confidence intervals", "HIGH", _ML),
-    _req("PRD-2.1-SLICES", "Required slice analysis", "HIGH", _ML),
-    _req("PRD-2.1-ERRORS", "Confusion and error analysis", "MEDIUM", _ML),
-    _req("PRD-2.1-OPS", "Operational trade-offs", "MEDIUM", _ML),
-    _req("PRD-2.1-ATTRIBUTION", "Model and policy performance attribution", "CRITICAL", _ML),
-    _req("PRD-2.2-ACTION", "Audited state-changing triage action", "CRITICAL", "requirement-22-quality-gated-agentic-triage-and-action-execution"),
-    _req("PRD-3.1-REVIEW", "Reviewer-visible evidence", "HIGH", "requirement-31-interactive-streamlit-reviewer-app"),
-    _req("PRD-3.1-DISPOSITION", "Human review disposition", "HIGH", "requirement-31-interactive-streamlit-reviewer-app"),
-    _req("PRD-3.2-TARGETS", "Verified deployment targets", "HIGH", "requirement-32-cncf-aligned-deployment-and-gcp-interoperability-verification"),
-)
+INVENTORY_VERSION, PRD_REQUIREMENTS = load_inventory("prd")
 _BY_ID = {item.requirement_id: item for item in PRD_REQUIREMENTS}
 
 
@@ -167,6 +139,10 @@ def evaluate_prd(bundle: dict[str, Any]) -> list[Finding]:
         _human_disposition(bundle),
         _deployment(bundle),
     ]
+    checked = {item.requirement_id for item in findings}
+    findings.extend(finding(requirement, "NOT_VERIFIED", "No deterministic checker is registered.",
+                            (), "Implement a measured checker before certification.")
+                    for requirement in PRD_REQUIREMENTS if requirement.requirement_id not in checked)
     return findings
 
 

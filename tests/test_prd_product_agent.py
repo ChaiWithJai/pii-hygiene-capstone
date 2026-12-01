@@ -37,10 +37,13 @@ def test_inventory_is_versioned_unique_and_cited() -> None:
     assert all(r.source_reference.startswith("prd.md#") for r in PRD_REQUIREMENTS)
 
 
-def test_complete_evidence_passes_and_serialises() -> None:
-    assert {item.result for item in evaluate_prd(_bundle())} == {"PASS"}
+def test_capstone_evidence_does_not_certify_new_workspace_contract() -> None:
+    findings = evaluate_prd(_bundle())
+    pending = {"PRD-WORKSPACE-001", "PRD-RELEASE-001", "PRD-DOGFOOD-001"}
+    assert {item.requirement_id for item in findings if item.result == "NOT_VERIFIED"} == pending
+    assert all(item.result == "PASS" for item in findings if item.requirement_id not in pending)
     review = build_prd_review(_bundle())
-    assert review["verdict"] == "PASS"
+    assert review["verdict"] == "CONDITIONAL"
     assert review["model_policy_attribution"] == {"separated": True, "strategy_sha256": "abc"}
     assert isinstance(review["findings"][0]["evidence"], list)
 
@@ -69,7 +72,7 @@ def test_single_fold_and_local_deployment_warn() -> None:
     findings = evaluate_prd(bundle)
     assert _get(findings, "PRD-2.1-KFOLD").result == "WARNING"
     assert _get(findings, "PRD-3.2-TARGETS").result == "WARNING"
-    assert build_prd_review(bundle)["verdict"] == "PASS_WITH_WARNINGS"
+    assert build_prd_review(bundle)["verdict"] == "CONDITIONAL"
 
 
 def test_model_policy_conflation_is_critical() -> None:

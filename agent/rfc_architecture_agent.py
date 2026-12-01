@@ -13,22 +13,10 @@ from datetime import datetime
 from typing import Any
 
 from agent.contract_types import Finding, Requirement, finding, overall_verdict
+from agent.requirement_inventory import load_inventory
 
 RFC_AGENT_VERSION = "1.0.0"
-RFC_INVENTORY_VERSION = "2026-11-26.1"
-
-RFC_REQUIREMENTS: tuple[Requirement, ...] = (
-    Requirement("RFC-COMP-001", "Required runtime components", "HIGH", "Proposal: five-layer containerized architecture"),
-    Requirement("RFC-SEQ-001", "Quality-gated runtime sequence", "CRITICAL", "Implementation Plan: Airflow task graph"),
-    Requirement("RFC-TRUST-001", "Validated-only agent trust boundary", "CRITICAL", "Data Quality Gates and Quarantine Architecture"),
-    Requirement("RFC-GRAIN-001", "Document/span/extraction grain isolation", "HIGH", "Data Model and Data Dictionary"),
-    Requirement("RFC-DBT-001", "dbt gate blocks downstream action", "CRITICAL", "dbt Tests and Circuit Breaker"),
-    Requirement("RFC-IDEM-001", "Idempotent state-changing actions", "HIGH", "Agentic Action Architecture and Audit Logging"),
-    Requirement("RFC-ACTION-001", "Explicit action allowlist", "CRITICAL", "Deterministic Precondition and Policy Matrix"),
-    Requirement("RFC-OBS-001", "End-to-end runtime observability", "MEDIUM", "Proposal and Operational Trade-Offs"),
-    Requirement("RFC-ART-001", "Durable versioned evidence artifacts", "HIGH", "Immutable Artifact Storage and Provenance"),
-    Requirement("RFC-PORT-001", "Portability claims match verified runtime", "HIGH", "Summary and Proposal"),
-)
+RFC_INVENTORY_VERSION, RFC_REQUIREMENTS = load_inventory("rfc")
 
 REQUIRED_COMPONENTS = frozenset(
     {"airflow", "warehouse", "dbt", "ml_evaluator", "triage_agent", "streamlit"}
@@ -294,11 +282,13 @@ def _portability(evidence: Mapping[str, Any], req: Requirement) -> Finding:
     return _finding(req, "PASS", f"Deployment claims are bounded to verified target(s): {', '.join(sorted(verified))}.", "None.", "deployment.claimed_targets", "deployment.verified_targets")
 
 
-_CHECKS = (
-    _runtime_components, _runtime_sequence, _trust_boundary, _grain_isolation,
-    _dbt_gate, _idempotency, _action_allowlist, _observability,
-    _artifact_durability, _portability,
-)
+_CHECKS = {
+    "RFC-COMP-001": _runtime_components, "RFC-SEQ-001": _runtime_sequence,
+    "RFC-TRUST-001": _trust_boundary, "RFC-GRAIN-001": _grain_isolation,
+    "RFC-DBT-001": _dbt_gate, "RFC-IDEM-001": _idempotency,
+    "RFC-ACTION-001": _action_allowlist, "RFC-OBS-001": _observability,
+    "RFC-ART-001": _artifact_durability, "RFC-PORT-001": _portability,
+}
 
 
 def evaluate_rfc(evidence: Mapping[str, Any]) -> list[Finding]:
@@ -306,7 +296,11 @@ def evaluate_rfc(evidence: Mapping[str, Any]) -> list[Finding]:
 
     if not isinstance(evidence, Mapping):
         raise TypeError("evidence must be a mapping")
-    return [check(evidence, requirement) for check, requirement in zip(_CHECKS, RFC_REQUIREMENTS, strict=True)]
+    return [_CHECKS[requirement.requirement_id](evidence, requirement)
+            if requirement.requirement_id in _CHECKS else
+            _finding(requirement, "NOT_VERIFIED", "No deterministic checker is registered.",
+                     "Implement a measured checker before certification.")
+            for requirement in RFC_REQUIREMENTS]
 
 
 def profile_workload(evidence: Mapping[str, Any]) -> dict[str, Any]:
