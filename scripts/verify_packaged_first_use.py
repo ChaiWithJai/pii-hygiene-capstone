@@ -39,10 +39,14 @@ assert paired["changed_examples"] == 1
 assert paired["sample_sha256"] == hashlib.sha256(sample.read_bytes()).hexdigest()
 assert paired["accuracy"] == "NOT_MEASURED" and not paired["evaluation_eligible"]
 assert first_page.read_bytes() == first_bytes
-notes = root / "annotations"
-run("annotation_save", ["annotate", "--sample", str(sample), "--directory", str(notes)],
+comparison_page = first_page.parent / "comparison/review.html"
+annotation_command = next(html.unescape(block) for block in re.findall(r"<pre>(.*?)</pre>", comparison_page.read_text(), re.S)
+                          if block.startswith("pii-data-agent annotate"))
+annotation_args = shlex.split(annotation_command)[1:]
+notes = Path(annotation_args[annotation_args.index("--directory") + 1])
+run("annotation_save", annotation_args,
     "mark\nsynthetic@example.com\nEMAIL\ndone\nemail addresses\nuncertain\n")
-resume = run("annotation_resume", ["annotate", "--sample", str(sample), "--directory", str(notes)], "next\nq\n")
+resume = run("annotation_resume", annotation_args, "next\nq\n")
 assert "[UNCERTAIN]" in resume
 saved_notes = {p.name: p.read_bytes() for p in notes.glob("revision-*.json")}
 for detector in ("regex", "contextual"):
@@ -63,6 +67,7 @@ report = {"status": "PASS", "stages": steps, "summed_stage_seconds": sum(s["elap
           "source_sha256": before, "sample_sha256": receipts[0]["sample_sha256"],
           "source_unchanged": True, "annotation_resume_verified": True, "draft_comparison_verified": True,
           "paired_diagnostic_comparison_verified": True,
+          "printed_annotation_handoff_verified": True,
           "detectors": [{"id": r["detector"]["id"], "predicted_spans": sum(len(row["predictions"]) for row in r["results"])} for r in receipts],
           "limits": "Scripted synthetic walkthrough, not unseen-user usability, original benchmark, human approval, or before/after speedup. Draft marks inform diagnostic coverage only, not performance scoring."}
 (root / "verification.json").write_text(json.dumps(report, indent=2))
