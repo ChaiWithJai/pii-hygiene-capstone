@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["init", "demo", "prepare", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["init", "demo", "prepare", "research", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
@@ -86,6 +86,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "research":
+        from pii_workload.agent_plane.research import render_handoff, research_corpus
+        if not args.proposal:
+            parser.error("research requires --proposal with explicit bounded experiments")
+        if args.proposal.stat().st_size > 65536:
+            parser.error("proposal exceeds 64 KiB")
+        receipt, digest = research_corpus(args.workspace, json.loads(args.proposal.read_text()))
+        print(render_handoff(args.workspace, receipt, digest))
+        return 0 if receipt["status"] == "AWAITING_OPERATOR_EXECUTION" else 2
     if args.command == "prepare":
         from pii_workload.agent_plane.preparation import prepare_corpus, render_preparation
         workspace = Workspace.load(args.workspace)

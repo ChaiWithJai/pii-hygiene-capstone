@@ -112,6 +112,68 @@ def test_profile_cli(experiment, capsys):
     assert report["sources"][0]["known_label_occurrences"] == {"email": 100}
 
 
+def test_research_handoff_binds_review_to_exact_plan(experiment, capsys):
+    import shlex
+
+    from pii_workload.agent_plane.research import render_handoff, research_corpus
+    path, _, store, dataset, split = experiment
+    proposal = {"rationale": "Compare a reference baseline", "experiments": [
+        {"detector": "regex", "policy": "mask_detected_spans", "bootstrap": 20}]}
+    receipt, digest = research_corpus(path, proposal)
+    assert receipt["dataset_release"] == dataset
+    assert receipt["split_manifest_sha256"] == split
+    assert receipt["execution"] == "NOT_STARTED"
+    assert store.get(digest) == receipt
+    rendered = render_handoff(path, receipt, digest)
+    command = next(line for line in rendered.splitlines() if line.startswith("pii-data-agent execute"))
+    args = shlex.split(command)
+    assert args[args.index("--plan") + 1] == receipt["plan_sha256"]
+    assert args[args.index("--approve-plan") + 1] == receipt["plan_sha256"]
+    assert "user@example.com" not in rendered
+    assert main(args[1:]) == 0
+    output = json.loads(capsys.readouterr().out)
+    assert store.get(output["execution_sha256"])["status"] == "COMPLETED"
+    # Exact same confirmation cannot bypass source validation after mutation.
+    (path.parent / "source.jsonl").write_text("changed")
+    with pytest.raises(ValueError, match="hash mismatch"):
+        main(args[1:])
+
+
+def test_research_hold_never_prepares_a_split(experiment, monkeypatch):
+    from pii_workload.agent_plane import research
+    path, _, store, _, _ = experiment
+    source = b'{"id":"no-annotations","text":"unknown annotation status"}\n'
+    (path.parent / "source.jsonl").write_bytes(source)
+    manifest = json.loads(path.read_text())
+    manifest["sources"][0]["sha256"] = hashlib.sha256(source).hexdigest()
+    path.write_text(json.dumps(manifest))
+    monkeypatch.setattr(research, "freeze_split", lambda *a: pytest.fail("HOLD must not split"))
+    receipt, digest = research.research_corpus(path, {})
+    assert receipt["status"] == "HOLD"
+    assert receipt["plan_sha256"] is None and receipt["split_manifest_sha256"] is None
+    assert receipt["quarantined_records"] == 1
+    assert store.get(digest) == receipt
+
+
+def test_research_preserves_empty_validation_split_as_durable_hold(experiment, monkeypatch):
+    from pii_workload.agent_plane import research
+    path, _, store, _, _ = experiment
+    source = b'{"id":"one","text":"one template","spans":[]}\n'
+    (path.parent / "source.jsonl").write_bytes(source)
+    manifest = json.loads(path.read_text())
+    manifest["sources"][0]["sha256"] = hashlib.sha256(source).hexdigest()
+    path.write_text(json.dumps(manifest))
+    monkeypatch.setattr(research, "prepare_plan", lambda *a: pytest.fail("empty validation must not plan"))
+    receipt, digest = research.research_corpus(path, {})
+    assert receipt["quality_gate"] == "PASS"
+    assert receipt["validation_documents"] == 0
+    assert receipt["hold_reason"] == "VALIDATION_DOCUMENT_BUDGET"
+    assert receipt["split_manifest_sha256"] is not None
+    assert receipt["plan_sha256"] is None
+    assert store.get(digest) == receipt
+    assert "do not change split seeds" in research.render_handoff(path, receipt, digest)
+
+
 def test_preparation_is_offline_cited_and_non_mutating(experiment, monkeypatch, capsys):
     import socket
 

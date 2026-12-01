@@ -77,6 +77,28 @@ suggestions and guided workspace creation are not implemented yet.
 
 ## Workspace evaluation
 
+To prepare a real-corpus comparison without assembling intermediate artifact hashes:
+
+```bash
+pii-data-agent research --workspace my-corpus/workspace.json --proposal experiments.json
+```
+
+The proposal is explicit JSON, for example:
+
+```json
+{"rationale":"Compare reference masking costs","experiments":[{"detector":"regex","policy":"mask_detected_spans","bootstrap":100}]}
+```
+
+This profiles, validates/quarantines and freezes the dataset split, then displays
+the exact validation experiments and a ready-to-copy confirmation command.
+It does not run experiments. A failed quality gate saves a HOLD handoff without
+preparing a split or plan. Validation membership outside the allowed budget saves
+a HOLD handoff retaining the frozen split; an invalid proposal is an error. Neither
+permits resplitting or substituting defaults. Before execution,
+review the displayed detector/policy choices and bootstrap budget. The confirmation
+binds the exact plan; changed source bytes invalidate it. This is a bounded local
+handoff, not an autonomous research loop or release approval.
+
 After installing the development dependencies and `pip install -e .`, use:
 
 ```bash
