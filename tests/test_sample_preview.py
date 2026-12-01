@@ -1,12 +1,32 @@
 import hashlib
 import json
 import stat
+import html
+import re
+import shlex
 
 import pytest
 
 from pii_workload.__main__ import main
 from pii_workload.agent_plane.preview import preview_sample
 from pii_workload.agent_plane.sample_review import prepare_sample
+
+
+def test_csv_first_action_runs_preview_without_annotation(tmp_path):
+    source = tmp_path / "unlabeled.csv"
+    source.write_text('body\n"Email sam@example.com about lunch with Mira."\n')
+    original = source.read_bytes()
+    page_path = prepare_sample(source, "body", tmp_path / "private sample")
+    page = page_path.read_text()
+    command = next(html.unescape(block) for block in re.findall(r"<pre>(.*?)</pre>", page, re.S)
+                   if "pii-data-agent preview" in block)
+    assert main(shlex.split(command)[1:]) == 0
+    receipt = json.loads((page_path.parent / "regex-preview/preview.json").read_text())
+    assert "sam@example.com" not in receipt["results"][0]["preview_text"]
+    assert "Mira" in receipt["results"][0]["preview_text"]  # visible limitation, not measured recall
+    assert receipt["accuracy"] == "NOT_MEASURED"
+    assert not (page_path.parent / "annotations").exists()
+    assert source.read_bytes() == original
 
 
 @pytest.mark.parametrize("detector", ["regex", "contextual"])
@@ -19,6 +39,9 @@ def test_inspection_to_bounded_preview_without_labels(tmp_path, monkeypatch, det
     source.write_text(json.dumps({"body": text}))
     before = source.read_bytes()
     prepare_sample(source, "body", tmp_path / "sample")
+    guidance = (tmp_path / "sample/review.html").read_text()
+    assert guidance.index("pii-data-agent preview") < guidance.index("pii-data-agent annotate")
+    assert "No annotations are needed" in guidance
     sample = tmp_path / "sample/sample.json"
     target = tmp_path / "preview"
     assert main(["preview", "--sample", str(sample), "--directory", str(target),

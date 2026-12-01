@@ -59,6 +59,9 @@ def prepare_sample(source, text_field, directory):
         f'<p>Selected field: <strong>{html.escape(text_field)}</strong>. '
         f'{len(report["review_sample"])} distinct examples from {report["records_scanned"]} scanned records.</p>'
         '<p>Length-diverse examples, not random or an evaluation set. Check whether these are the texts you intended.</p>'
+        + '<h2>Next: see what gets masked</h2><p>Once you confirm the text field, run this command. '
+        'No annotations are needed. It previews a local regex detector and span masking on these examples only; '
+        'it measures no accuracy and does not approve the corpus.</p><pre>' + html.escape(preview) + '</pre>'
         + ''.join(cards)
         +
         '<h2>What to decide</h2><ol><li>Does this field contain the intended training text, rather than identifiers or metadata?</li>'
@@ -67,11 +70,9 @@ def prepare_sample(source, text_field, directory):
         '<p>If the field is wrong, repeat preparation with a different field and a new output directory. '
         'If it is right, use these examples to define annotation needs before measuring detector quality. '
         'This page does not save decisions or create labels.</p>'
-        '<h2>Start annotating these examples</h2><p>Run this locally to mark sensitive text and save resumable drafts. '
+        '<h2>Optional: annotate after inspecting the preview</h2><p>If you spot sensitive text the detector missed, '
+        'run this locally to mark sensitive text and save resumable drafts. '
         'Unknowns stay unknown; nothing is exported for evaluation.</p><pre>' + html.escape(continuation) + '</pre>'
-        '<h2>Inspect a baseline before planning a benchmark</h2><p>This command explicitly runs a local regex detector '
-        'and span-masking preview on these examples only. It measures no accuracy and does not approve the corpus.</p><pre>'
-        + html.escape(preview) + '</pre>'
         + '<details><summary>Measured first look</summary><pre>' + html.escape(json.dumps(measurements, indent=2)) + '</pre></details>'
         '<p>No source rows were changed, no experiment started and nothing was sent to a model. '
         'Training suitability and release approval remain unverified.</p></body></html>'

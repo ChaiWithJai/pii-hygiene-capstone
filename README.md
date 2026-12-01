@@ -50,7 +50,24 @@ folder private. Files have owner-only permissions; existing directories are not
 overwritten. The sample is not random or representative and must not be used as
 an evaluation set. The page does not save decisions or invent labels.
 
-To do annotation work on those examples, rather than lose your inspection notes:
+Next, see what a baseline actually detects and masks. No labels are needed:
+
+```bash
+pii-data-agent preview --sample corpus-review/sample.json --detector regex \
+  --policy mask_detected_spans --directory corpus-review/regex-preview
+```
+
+Open the printed report to compare original text, predicted spans and masked text.
+Both files remain private and may still contain sensitive data. The command runs
+only the chosen built-in detector (`regex` or `contextual`) and policy
+(`mask_detected_spans` or `mask_flagged_document`), without a model download or
+network access. It accepts up to 12 examples, 100,000 characters each, in a sample
+file no larger than 2 MiB. Use a new directory for each preview. Detector misses
+and excessive masking help identify the next annotation or experiment question;
+no accuracy, corpus-wide risk or downstream utility is measured.
+
+Optionally, after inspecting the preview, save annotation drafts for sensitive
+text you want detectors to recognize:
 
 ```bash
 pii-data-agent annotate --sample corpus-review/sample.json --directory corpus-review/annotations
@@ -66,23 +83,6 @@ Each change saves a private revision without copying
 raw text again. Keep the original sample unchanged. These are human annotation
 drafts, not automatically accepted labels: taxonomy mapping and an evaluation-data
 export remain unimplemented. Do not use this length-selected sample as a benchmark.
-
-You can inspect a baseline's actual behavior without turning the examples into a
-benchmark or inventing labels:
-
-```bash
-pii-data-agent preview --sample corpus-review/sample.json --detector regex \
-  --policy mask_detected_spans --directory corpus-review/regex-preview
-```
-
-Open the printed report to compare original text, predicted spans and masked text.
-Both files remain private and may still contain sensitive data. The command runs
-only the chosen built-in detector (`regex` or `contextual`) and policy
-(`mask_detected_spans` or `mask_flagged_document`), without a model download or
-network access. It accepts up to 12 examples, 100,000 characters each, in a sample
-file no larger than 2 MiB. Use a new directory for each preview. Detector misses
-and excessive masking help identify the next annotation or experiment question;
-no accuracy, corpus-wide risk or downstream utility is measured.
 
 After inspecting examples, the explicit workspace flow below supports reproducible
 evaluations. Guided transition from inspection to a confirmed workspace remains
