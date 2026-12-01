@@ -153,10 +153,30 @@ def test_reviewer_projection_is_metadata_only_and_never_certifies(experiment):
     assert report["release_certification"] == "NOT_VERIFIED"
     assert report["rows"][0]["residual_annotated_character_rate"] == 0
     assert "user@example.com" not in json.dumps(report)
-    assert report["measurement_reexecution"] == "NOT_PERFORMED"
+    assert report["measurement_reexecution"] == "DETECTOR_NOT_PERFORMED"
+    assert report["policy_character_coverage_recomputation"] == "VERIFIED"
     assert report["unmet_requirements"]
     with pytest.raises(ValueError, match="select"):
         review_artifact(path, dataset)
+
+
+@pytest.mark.parametrize("field", ["residual_annotated_character_rate", "unannotated_masking_rate", "counts", "documents"])
+def test_forged_policy_measurements_rejected_by_frontier_and_reviewer(experiment, field):
+    from app.workspace_review import review_artifact
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "forged", bootstrap=20)
+    report = store.get(simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    if field == "counts":
+        report[field]["masked_characters"] += 1
+    elif field == "documents":
+        report[field][0]["masked_characters"] += 1
+    else:
+        report[field] = 0.5
+    forged = store.put(report)  # Valid content hash does not make a measurement true.
+    with pytest.raises(ValueError, match="recomputed"):
+        privacy_utility_frontier(store, [forged])
+    with pytest.raises(ValueError, match="recomputed"):
+        review_artifact(path, forged)
 
 
 def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch):
@@ -185,7 +205,7 @@ def test_real_experiment_assembles_traceable_release_candidate(experiment):
     candidate = store.get(digest)
     release = ReleaseTuple(**candidate["release_tuple"])
     assert release.sha256 == candidate["release_sha256"]
-    assert all(f["result"] == "PASS" for f in verify_tuple(release, store))
+    assert all(f["result"] == "PASS" for f in verify_tuple(release, store, workspace=workspace))
     evidence = store.get(release.evidence_sha256)
     assert evidence["detector_evaluation_sha256"] == evaluation
     assert evidence["policy_simulation_sha256"] == simulation

@@ -87,6 +87,39 @@ def simulate_policy(workspace, store, evaluation_ref, policy_id):
                       "downstream_utility": "NOT_VERIFIED", "human_approval": "NOT_VERIFIED"})
 
 
+def verify_policy_measurement(store, report):
+    """Recompute character-coverage-v1 from frozen inputs; do not rerun detectors."""
+    if report.get("kind") != "policy_simulation" or report.get("measurement_contract") != "character-coverage-v1":
+        raise ValueError("unsupported policy measurement contract")
+    evaluation = store.get(report["detector_evaluation_sha256"])
+    scope_keys = ("workspace_id", "workspace_manifest_sha256", "dataset_release", "split_manifest_sha256")
+    if evaluation.get("kind") != "detector_evaluation" or evaluation.get("metric_scope") != "detector" or any(evaluation.get(k) != report[k] for k in scope_keys):
+        raise ValueError("policy evaluation scope mismatch")
+    docs = verified_split_documents(store, report["dataset_release"], report["split_manifest_sha256"],
+                                     report["workspace_id"], report["workspace_manifest_sha256"])["test"]
+    predictions = store.get(evaluation["predictions_sha256"])
+    if predictions.get("kind") != "detector_predictions" or predictions.get("metric_scope") != "detector" or any(predictions.get(k) != evaluation[k] for k in (*scope_keys, "eval_run_id")):
+        raise ValueError("prediction scope mismatch")
+    by_key = {item["document_key"]: item for item in predictions["documents"]}
+    if not docs or len(by_key) != len(predictions["documents"]) or set(by_key) != {doc["document_key"] for doc in docs}:
+        raise ValueError("prediction membership mismatch")
+    rows = []
+    for doc in docs:
+        prediction = by_key[doc["document_key"]]
+        if prediction["input_sha256"] != content_hash(doc):
+            raise ValueError("prediction input hash mismatch")
+        rows.append({"document_key": doc["document_key"], **character_cost(
+            doc["text"], doc["spans"], prediction["predictions"], report["policy"]["implementation"]
+        )})
+    counts = {key: sum(row[key] for row in rows) for key in rows[0] if key != "document_key"}
+    expected = {"documents": rows, "counts": counts,
+                "residual_annotated_character_rate": counts["residual_annotated_characters"] / counts["annotated_characters"] if counts["annotated_characters"] else None,
+                "unannotated_masking_rate": counts["masked_unannotated_characters"] / counts["unannotated_characters"] if counts["unannotated_characters"] else None}
+    if content_hash({key: report.get(key) for key in expected}) != content_hash(expected):
+        raise ValueError("policy measurement does not match recomputed bound inputs")
+    return expected
+
+
 def privacy_utility_frontier(store, simulation_refs):
     if not simulation_refs or len(set(simulation_refs)) != len(simulation_refs):
         raise ValueError("nonempty unique simulation references required")
@@ -98,6 +131,7 @@ def privacy_utility_frontier(store, simulation_refs):
     for ref, report in zip(simulation_refs, reports, strict=True):
         if report.get("kind") != "policy_simulation" or report.get("metric_scope") != "detector_plus_policy" or any(report.get(k) != v for k, v in scope.items()):
             raise ValueError("incomparable policy simulations")
+        verify_policy_measurement(store, report)
         points.append({"simulation_sha256": ref, "leakage": report["residual_annotated_character_rate"],
                        "utility_proxy_loss": report["unannotated_masking_rate"]})
     measured = [p for p in points if p["leakage"] is not None and p["utility_proxy_loss"] is not None]

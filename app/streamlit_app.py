@@ -2030,7 +2030,7 @@ def render_workspace_evidence() -> None:
         st.error(f"Workspace evidence could not be verified: {redact_secrets(error)}")
         return
     st.warning("Release certification: NOT_VERIFIED. This panel cannot approve a dataset.")
-    st.caption("Artifact identities and input bindings verified; measurements were not re-executed and source files were not reread.")
+    st.caption("Artifact identities, input bindings and policy character coverage verified. Detectors were not rerun and source files were not reread.")
     st.dataframe(report["rows"], use_container_width=True)
     import pandas as pd
     points = pd.DataFrame(report["rows"])

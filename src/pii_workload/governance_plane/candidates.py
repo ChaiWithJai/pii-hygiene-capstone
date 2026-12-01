@@ -46,7 +46,7 @@ def prepare_candidate(workspace, store, simulation_ref):
     release = ReleaseTuple(workspace_id=workspace.workspace_id,
                            workspace_manifest_sha256=workspace.manifest_sha256,
                            evidence_sha256=evidence_ref, **bindings)
-    findings = verify_tuple(release, store)
+    findings = verify_tuple(release, store, workspace=workspace)
     if any(finding["result"] != "PASS" for finding in findings):
         raise ValueError("assembled release compatibility graph failed verification")
     obligations = ["source-rights", "annotation-coverage", "privacy-thresholds",

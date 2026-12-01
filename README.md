@@ -75,7 +75,8 @@ The Streamlit **Workspace release evidence** tab reads a configured local manife
 (`PII_WORKSPACE_REVIEW_ARTIFACT`, or entered in the panel). Mount the workspace
 read-only into the app container and use its container-local manifest path. The
 panel exposes metadata and artifact references, not raw corpus text, and does not
-provide dataset-approval controls. Its graph checks are not measurement re-execution.
+provide dataset-approval controls. It recomputes policy character coverage from the
+bound frozen inputs and predictions; it does not rerun detectors or verify downstream utility.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;

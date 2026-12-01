@@ -1,5 +1,6 @@
 """Read-only verification of workspace artifact graph bindings."""
 
+from pii_workload.data_plane.policies import verify_policy_measurement
 from pii_workload.data_plane.splits import verified_split_documents
 from pii_workload.workspace.manifest import content_hash
 
@@ -23,6 +24,7 @@ def inspect_artifact(workspace, store, artifact_sha256):
     rows, links = [], []
     for ref in refs:
         simulation = scoped(ref, "policy_simulation")
+        verify_policy_measurement(store, simulation)
         for key in ("dataset_release", "split_manifest_sha256"):
             if simulation[key] != report[key]:
                 raise ValueError("frontier contains incomparable inputs")
@@ -58,7 +60,8 @@ def inspect_artifact(workspace, store, artifact_sha256):
                                           ("split", evaluation["split_manifest_sha256"])))
     return {"workspace_id": workspace.workspace_id, "artifact_sha256": artifact_sha256,
             "rows": rows, "evidence_links": links, "artifact_graph": "VERIFIED",
-            "measurement_reexecution": "NOT_PERFORMED", "source_files_reverified": False,
+            "measurement_reexecution": "DETECTOR_NOT_PERFORMED",
+            "policy_character_coverage_recomputation": "VERIFIED", "source_files_reverified": False,
             "human_disposition": "NOT_VERIFIED", "release_certification": "NOT_VERIFIED",
             "unmet_requirements": ["Authenticated release-scoped human disposition",
                                    "Source rights review", "Downstream training utility",

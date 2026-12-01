@@ -11,7 +11,14 @@ from dataclasses import asdict, dataclass
 
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.splits import verified_split_documents
-from pii_workload.workspace.manifest import SHA256, content_hash, identifier
+from pii_workload.workspace.manifest import (
+    SHA256,
+    Workspace,
+    content_hash,
+    file_hash,
+    identifier,
+    scoped_path,
+)
 
 
 @dataclass(frozen=True)
@@ -40,7 +47,7 @@ class ReleaseTuple:
         return content_hash(asdict(self))
 
 
-def verify_tuple(release: ReleaseTuple, store: ArtifactStore) -> list[dict]:
+def verify_tuple(release: ReleaseTuple, store: ArtifactStore, *, workspace: Workspace | None = None) -> list[dict]:
     """Atomic findings name the exact edge that is missing or inconsistent."""
     bindings = {
         "dataset": (release.dataset_release, {}),
@@ -60,7 +67,25 @@ def verify_tuple(release: ReleaseTuple, store: ArtifactStore) -> list[dict]:
             "eval_run_id": release.eval_run_id,
         }),
     }
-    findings = []
+    manifest_result, source_result = "NOT_VERIFIED", "NOT_VERIFIED"
+    if workspace is not None:
+        matches = isinstance(workspace, Workspace) and workspace.workspace_id == release.workspace_id and workspace.manifest_sha256 == release.workspace_manifest_sha256
+        manifest_result = "PASS" if matches else "FAIL"
+        if matches and workspace.sources_verified:
+            try:
+                source_result = "PASS" if all(file_hash(scoped_path(workspace.root, source["path"])) == source["sha256"] for source in workspace.sources) else "FAIL"
+            except OSError:
+                source_result = "NOT_VERIFIED"
+            except ValueError:
+                source_result = "FAIL"
+    findings = [
+        {"requirement_id": "RELEASE-WORKSPACE-MANIFEST", "result": manifest_result,
+         "evidence_ref": release.workspace_manifest_sha256,
+         "explanation": "Loaded workspace identity comparison; a hash label alone is insufficient"},
+        {"requirement_id": "RELEASE-SOURCE-IDENTITY", "result": source_result,
+         "evidence_ref": release.workspace_manifest_sha256,
+         "explanation": "Current source bytes checked separately from manifest identity; rights remain a human obligation"},
+    ]
     for kind, (digest, edges) in bindings.items():
         requirement = f"RELEASE-{kind.upper()}-BINDING"
         try:
@@ -96,13 +121,13 @@ def verify_tuple(release: ReleaseTuple, store: ArtifactStore) -> list[dict]:
     return findings
 
 
-def review_readiness(release: ReleaseTuple, store: ArtifactStore, tasks: list[dict]) -> dict:
+def review_readiness(release: ReleaseTuple, store: ArtifactStore, tasks: list[dict], *, workspace: Workspace | None = None) -> dict:
     """Scope every human task to this tuple; escalation is never approval.
 
     Queue completeness and reviewer authentication must be verified by the
     caller's authoritative queue adapter. Even a clean list cannot certify.
     """
-    findings = verify_tuple(release, store)
+    findings = verify_tuple(release, store, workspace=workspace)
     for task in tasks:
         scoped = (isinstance(task, dict) and task.get("release_sha256") == release.sha256
                   and task.get("workspace_id") == release.workspace_id)

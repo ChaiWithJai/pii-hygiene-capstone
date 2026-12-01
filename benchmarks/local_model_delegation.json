@@ -9,6 +9,10 @@
     "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
     "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
     "attempts": [
+      {"task": "Separate manifest identity from source-byte verification", "max_tokens": 350,
+       "result": "REJECTED_TRUNCATED", "content_empty": true,
+       "reason": "Incomplete reasoning also conflated manifest bytes with source dataset bytes",
+       "decode_tokens_per_second": 166.05020330444663},
       {"max_tokens": 256, "result": "REJECTED_TRUNCATED", "content_empty": true},
       {"max_tokens": 1536, "result": "REJECTED_WRONG_TASK", "reason": "Conflated missing dbt evidence with redaction quality"},
       {"max_tokens": 1536, "result": "ACCEPTED_BOUNDED_SELECTION", "completion_tokens": 284,
@@ -25,6 +29,12 @@
       {"max_tokens": 1024, "reasoning_effort": "none", "completion_tokens": 257,
        "result": "ACCEPTED_WITH_REVIEW_CORRECTIONS", "decode_tokens_per_second": 33.47708865975391,
        "corrections": "Changed invalid dbt status passed to pass; asserted malformed artifact reason to avoid false-positive tests"}
+    ],
+    "additional_attempts": [
+      {"task": "Adversarial character-coverage measurement mutations", "max_tokens": 700,
+       "completion_tokens": 100, "result": "REJECTED_WRONG_METRICS",
+       "reason": "Proposed accuracy, topic coverage and prediction confidence instead of specified character-coverage fields",
+       "decode_tokens_per_second": 33.7340989724389}
     ],
     "accepted_code": "tests/test_dbt_gate.py: duplicate and non-test ID cases"
   },
