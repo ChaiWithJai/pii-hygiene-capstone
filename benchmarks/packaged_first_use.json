@@ -1,0 +1,25 @@
+{
+  "code_sha": "009e831d0dcbd089b562d046fd74273cbe95e208",
+  "wheel_sha256": "9c5e02b28a0721f4fda8c114551296acf80d5f30660eafd9faf509ae5cff79a5",
+  "initial_build_tree_dirty": false,
+  "runtime": "Isolated Python 3.12 venv; CLI invoked outside checkout",
+  "build_seconds": 0.4595068150010775,
+  "cached_install_seconds": 1.2988981189992046,
+  "scripted_runtime_seconds": 0.3648889899995993,
+  "runtime_child_peak_rss_kib": 33408,
+  "stages": ["discovery", "sample", "annotation_save", "annotation_resume", "regex_preview", "contextual_preview"],
+  "source_unchanged": true,
+  "annotation_resume_verified": true,
+  "detectors_used_identical_sample": true,
+  "human_disposition": "NOT_VERIFIED",
+  "original_benchmark_reproduced": false,
+  "before_after_comparability": "NOT_COMPARABLE",
+  "limits": [
+    "Synthetic two-row fixture and scripted interaction, not unseen-user acceptance.",
+    "Dependency cache was warm; venv creation and human thinking time excluded.",
+    "Runtime tree dirty flag reflects wheel-generated build output; runtime used the hashed installed wheel.",
+    "RSS is Linux wait4 high-water mark, not simultaneous process-tree total.",
+    "Preview does not consume annotation decisions or compute accuracy.",
+    "No performance parity, speedup, full JTBD completion or dataset approval claim."
+  ]
+}
