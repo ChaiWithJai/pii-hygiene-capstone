@@ -13,6 +13,12 @@
   "completion_tokens": 761,
   "prompt_tokens": 227,
   "deterministic_admission": "PASS",
-  "execution": "NOT_STARTED",
+  "execution": "COMPLETED_SYNTHETIC_TEST",
+  "execution_sha256": "f65a13368dfa81b2ad1074c013a24c8537206bc5472d09ebbaf06e3bec098fcf",
+  "frontier_sha256": "1532bebe7256eb08d53122721c2d588bf05e8258315cf0faf7845a708e7b6e4c",
+  "execution_seconds_after_revalidation": 0.04516444299952127,
+  "unique_detector_evaluations": 2,
+  "policy_simulations": 4,
+  "release_approval": "NOT_VERIFIED",
   "limitations": "Proposal-path smoke only; not evidence of optimal experiment selection, model quality, release approval or original checkpoint benchmark reproduction"
 }
