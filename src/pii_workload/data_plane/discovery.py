@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -126,6 +127,10 @@ def render_discovery(report):
             missing = field["absent"] + field["null"] + field["blank"]
             lines.append(f"  {json.dumps(name)}: {field['nonblank_strings']} nonblank strings, "
                          f"{missing} absent/null/blank, mean {field['mean_string_characters']} characters.")
+            tokens = re.findall(r"[a-z]+", re.sub(r"([a-z])([A-Z])", r"\1_\2", name).lower())
+            if set(tokens) & {"masked", "redacted", "anonymized", "sanitized"}:
+                lines.append("    Name suggests transformed text, not necessarily the original corpus. "
+                             "Confirm its meaning before evaluating detector behavior; this is a name-based warning only.")
         lines.extend(["", "You have text to investigate; labels are not needed for this first look.",
                       "Next: confirm which field contains the training text, then review a small, varied local sample "
                       "for annotation needs. Longer strings are not necessarily the right field."])

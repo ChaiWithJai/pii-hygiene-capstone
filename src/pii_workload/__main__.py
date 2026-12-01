@@ -110,9 +110,11 @@ def main(argv: list[str] | None = None) -> int:
                 report = discover(args.source)
                 print(render_discovery(report))
                 if report["text_candidates"]:
-                    print("\nIf the leading field is correct, create a private review sample with:\n" + shlex.join([
-                        "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
-                        "--text-field", report["text_candidates"][0], "--directory", "corpus-review", "--preview"]))
+                    print("\nChoose the field you intend to inspect; run only its command (ordering is not endorsement):")
+                    for candidate in report["text_candidates"]:
+                        print(shlex.join([
+                            "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
+                            "--text-field", candidate, "--directory", "corpus-review", "--preview"]))
         except (OSError, ValueError, UnicodeError, csv.Error) as error:
             parser.exit(2, f"Could not prepare this source: {error}\n")
         return 0

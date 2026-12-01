@@ -6,6 +6,20 @@ from pii_workload.__main__ import main
 from pii_workload.data_plane.discovery import discover, render_discovery
 
 
+def test_transformed_longer_field_is_not_the_only_suggested_command(tmp_path, capsys):
+    source = tmp_path / "openpii-shaped.jsonl"
+    source.write_text(json.dumps({"source_text": "Hi Sam", "masked_text": "Hi [PERSON_1]"}) + '\n')
+    assert main(["prepare", "--source", str(source)]) == 0
+    output = capsys.readouterr().out
+    assert "Name suggests transformed text" in output
+    assert "name-based warning only" in output
+    assert "ordering is not endorsement" in output
+    assert "--text-field source_text" in output
+    assert "--text-field masked_text" in output
+    assert "Hi Sam" not in output
+    assert sorted(p.name for p in tmp_path.iterdir()) == [source.name]
+
+
 def test_unlabeled_csv_first_value_without_contract(tmp_path, monkeypatch, capsys):
     import socket
     monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("must remain offline"))

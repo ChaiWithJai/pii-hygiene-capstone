@@ -37,8 +37,10 @@ nothing. Field suggestions are heuristics, not accepted mappings; numeric IDs or
 long codes can be mistaken for text. Nested text is not flattened automatically.
 This is corpus discovery, not PII detection or an accuracy measurement.
 
-The first-look output suggests a ready-to-copy command after you confirm the text
-field, for example:
+The first-look output offers a ready-to-copy command for each candidate. Choose
+the field you intend to inspect; length ordering is not endorsement. Names such
+as `masked_text` trigger a warning because transformed text can hide the original
+detector problem, but field names alone do not prove meaning. For example:
 
 ```bash
 pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review --preview
