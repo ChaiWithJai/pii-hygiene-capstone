@@ -31,7 +31,7 @@ def execute_plan(workspace, store, plan_ref, *, approved_plan):
             if not reused:
                 evaluations[key] = evaluate_workspace(
                     workspace, store, plan["dataset_release"], plan["split_manifest_sha256"], key[0],
-                    f"plan_{plan_ref[:32]}_{index}", bootstrap=key[1])
+                    f"plan_{plan_ref[:32]}_{index}", bootstrap=key[1], partition="validation")
             evaluation = evaluations[key]
             simulation = simulate_policy(workspace, store, evaluation, experiment["policy"]["id"])
             results.append({"experiment_index": index, "evaluation_sha256": evaluation,

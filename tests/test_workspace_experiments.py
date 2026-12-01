@@ -180,11 +180,30 @@ def test_operator_plan_execution_preserves_evidence_and_separates_approval(exper
     assert "sensitive exception value" not in json.dumps(result)
     assert result["elapsed_seconds"] >= 0
     if not fail_second:
+        evaluated = store.get(result["results"][0]["evaluation_sha256"])
+        assert evaluated["scored_partition"] == "validation"
+        predicted = store.get(evaluated["predictions_sha256"])
+        expected = {m["document_key"] for m in store.get(split)["members"] if m["partition"] == "validation"}
+        assert {row["document_key"] for row in predicted["documents"]} == expected
         assert result["results"][0]["evaluation_sha256"] == result["results"][1]["evaluation_sha256"]
         assert result["timings"][1]["evaluation_reused_within_attempt"]
         assert store.get(result["privacy_utility_frontier_sha256"])["kind"] == "privacy_utility_frontier"
         retry = store.get(execution.execute_plan(workspace, store, plan, approved_plan=plan))
         assert retry["results"] == result["results"]
+
+
+def test_exploratory_results_cannot_mix_with_test_or_form_release_candidate(experiment):
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    _, workspace, store, dataset, split = experiment
+    simulations = []
+    for partition in ("validation", "test"):
+        evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", partition,
+                                        bootstrap=20, partition=partition)
+        simulations.append(simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    with pytest.raises(ValueError, match="incomparable"):
+        privacy_utility_frontier(store, simulations)
+    with pytest.raises(ValueError, match="final test"):
+        prepare_candidate(workspace, store, simulations[0])
 
 
 def test_two_detectors_use_identical_frozen_test_inputs(experiment):

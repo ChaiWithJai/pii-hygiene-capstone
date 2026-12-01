@@ -19,8 +19,10 @@ def builtin_detectors():
 
 def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: str,
                        split_ref: str, detector_id: str, eval_run_id: str,
-                       *, bootstrap: int = 1000) -> str:
+                       *, bootstrap: int = 1000, partition: str = "test") -> str:
     identifier(eval_run_id)
+    if partition not in {"validation", "test"}:
+        raise ValueError("evaluation partition must be validation or test")
     if type(bootstrap) is not int or not 1 <= bootstrap <= 10000:
         raise ValueError("bootstrap iterations must be between 1 and 10000")
     registry = [entry for entry in workspace.detectors if entry["id"] == detector_id]
@@ -33,7 +35,7 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
         raise ValueError("detector implementation unavailable or content hash mismatch")
     partitions = verified_split_documents(store, dataset_ref, split_ref,
                                           workspace.workspace_id, workspace.manifest_sha256)
-    test_documents = partitions["test"]
+    test_documents = partitions[partition]
     if not test_documents:
         raise ValueError("frozen split contains no test documents; do not resplit after seeing outcomes")
     label_map = {label: evaluation.canonicalize_label(label) for label in workspace.taxonomy}
@@ -63,7 +65,7 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
     common = {"schema_version": 1, "workspace_id": workspace.workspace_id,
               "workspace_manifest_sha256": workspace.manifest_sha256,
               "dataset_release": dataset_ref, "split_manifest_sha256": split_ref,
-              "eval_run_id": eval_run_id, "metric_scope": "detector"}
+              "eval_run_id": eval_run_id, "metric_scope": "detector", "scored_partition": partition}
     workload = store.put({**common, "kind": "workload",
                           **workload_identity("detector_evaluation", {
                               "experiment_runner": __file__, "detector_and_metrics": evaluation.__file__
@@ -71,7 +73,7 @@ def evaluate_workspace(workspace: Workspace, store: ArtifactStore, dataset_ref: 
     predictions_ref = store.put({**common, "kind": "detector_predictions", "documents": results})
     return store.put({**common, "kind": "detector_evaluation", "detector": detector,
                       "workload_release": workload,
-                      "predictions_sha256": predictions_ref, "scored_partition": "test",
+                      "predictions_sha256": predictions_ref,
                       "documents_scored": len(results), "label_mapping": label_map,
                       "metrics": {"tp": total.tp, "fp": total.fp, "fn": total.fn,
                                   "precision": total.precision, "recall": total.recall,

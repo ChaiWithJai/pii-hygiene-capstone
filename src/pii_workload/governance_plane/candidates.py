@@ -40,6 +40,8 @@ def prepare_candidate(workspace, store, simulation_ref):
         raise ValueError("select one policy simulation for a release candidate")
     evaluation_ref = simulation["detector_evaluation_sha256"]
     evaluation = store.get(evaluation_ref)
+    if evaluation.get("scored_partition") != "test":
+        raise ValueError("release candidate requires final test evaluation, not exploratory validation")
     scope = {"schema_version": 1, "workspace_id": workspace.workspace_id,
              "workspace_manifest_sha256": workspace.manifest_sha256}
     component_workloads = {}

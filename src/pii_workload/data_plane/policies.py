@@ -48,11 +48,15 @@ def simulate_policy(workspace, store, evaluation_ref, policy_id):
                 "workspace_manifest_sha256": workspace.manifest_sha256, "metric_scope": "detector"}
     if evaluation.get("kind") != "detector_evaluation" or any(evaluation.get(k) != v for k, v in expected.items()):
         raise ValueError("detector evaluation scope mismatch")
+    partition = evaluation["scored_partition"]
+    if partition not in {"validation", "test"}:
+        raise ValueError("invalid evaluation partition")
     docs = verified_split_documents(store, evaluation["dataset_release"], evaluation["split_manifest_sha256"],
-                                     workspace.workspace_id, workspace.manifest_sha256)["test"]
+                                     workspace.workspace_id, workspace.manifest_sha256)[partition]
     predictions = store.get(evaluation["predictions_sha256"])
     bindings = {**expected, "kind": "detector_predictions", "dataset_release": evaluation["dataset_release"],
-                "split_manifest_sha256": evaluation["split_manifest_sha256"], "eval_run_id": evaluation["eval_run_id"]}
+                "split_manifest_sha256": evaluation["split_manifest_sha256"], "eval_run_id": evaluation["eval_run_id"],
+                "scored_partition": partition}
     if any(predictions.get(k) != v for k, v in bindings.items()):
         raise ValueError("prediction artifact scope mismatch")
     by_key = {item["document_key"]: item for item in predictions["documents"]}
@@ -75,6 +79,7 @@ def simulate_policy(workspace, store, evaluation_ref, policy_id):
                           **workload_identity("policy_simulation", {"policy_runner": __file__})})
     return store.put({**expected, "kind": "policy_simulation", "schema_version": 1,
                       "workload_release": workload,
+                      "scored_partition": partition,
                       "metric_scope": "detector_plus_policy", "policy": policy,
                       "detector_evaluation_sha256": evaluation_ref,
                       "dataset_release": evaluation["dataset_release"],
@@ -92,11 +97,13 @@ def verify_policy_measurement(store, report):
     if report.get("kind") != "policy_simulation" or report.get("measurement_contract") != "character-coverage-v1":
         raise ValueError("unsupported policy measurement contract")
     evaluation = store.get(report["detector_evaluation_sha256"])
-    scope_keys = ("workspace_id", "workspace_manifest_sha256", "dataset_release", "split_manifest_sha256")
+    scope_keys = ("workspace_id", "workspace_manifest_sha256", "dataset_release", "split_manifest_sha256", "scored_partition")
     if evaluation.get("kind") != "detector_evaluation" or evaluation.get("metric_scope") != "detector" or any(evaluation.get(k) != report[k] for k in scope_keys):
         raise ValueError("policy evaluation scope mismatch")
+    if report["scored_partition"] not in {"validation", "test"}:
+        raise ValueError("invalid evaluation partition")
     docs = verified_split_documents(store, report["dataset_release"], report["split_manifest_sha256"],
-                                     report["workspace_id"], report["workspace_manifest_sha256"])["test"]
+                                     report["workspace_id"], report["workspace_manifest_sha256"])[report["scored_partition"]]
     predictions = store.get(evaluation["predictions_sha256"])
     if predictions.get("kind") != "detector_predictions" or predictions.get("metric_scope") != "detector" or any(predictions.get(k) != evaluation[k] for k in (*scope_keys, "eval_run_id")):
         raise ValueError("prediction scope mismatch")
@@ -125,7 +132,7 @@ def privacy_utility_frontier(store, simulation_refs):
         raise ValueError("nonempty unique simulation references required")
     reports = [store.get(ref) for ref in simulation_refs]
     scope_keys = ("workspace_id", "workspace_manifest_sha256", "dataset_release",
-                  "split_manifest_sha256", "measurement_contract")
+                  "split_manifest_sha256", "measurement_contract", "scored_partition")
     scope = {key: reports[0][key] for key in scope_keys}
     points = []
     for ref, report in zip(simulation_refs, reports, strict=True):

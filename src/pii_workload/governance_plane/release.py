@@ -136,6 +136,7 @@ def verify_tuple(release: ReleaseTuple, store: ArtifactStore, *, workspace: Work
                 evaluation["dataset_release"] == release.dataset_release,
                 evaluation["split_manifest_sha256"] == release.split_manifest_sha256,
                 evaluation["eval_run_id"] == release.eval_run_id,
+                evaluation.get("scored_partition") == "test",
                 model["detector"] == evaluation["detector"],
                 policy["definition"] == simulation["policy"],
                 policy["simulation_sha256"] == simulation_ref,

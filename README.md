@@ -83,7 +83,7 @@ autonomous planning loop or a replacement for quarantine and split validation.
 validates an untrusted JSON proposal and persists an advisory experiment plan.
 The proposal has exactly `rationale` and `experiments`; each experiment has
 `detector`, `policy`, and `bootstrap` (20–2000). Only declared built-in implementations
-are accepted, with at most eight distinct detector/policy pairs and 10,000 test
+are accepted, with at most eight distinct detector/policy pairs and 10,000 validation
 documents. Source profile measurements are recomputed and split membership is
 verified. The plan remains `AWAITING_OPERATOR_EXECUTION`; this command does not
 execute model-supplied code, experiments, or approvals. Automated proposal generation
@@ -97,6 +97,13 @@ attempt timings and failure status. Retries preserve content-addressed results b
 create separate timing records; they may recompute work. Confirmation is a local
 operator action, not authenticated dataset approval. Current limits bound counts,
 not wall-clock runtime or whole-system memory; this is not a process sandbox.
+Exploratory plans score only the frozen validation partition. Predictions,
+simulations and frontiers carry an explicit partition; validation and test results
+cannot be combined into one frontier. The separate `evaluate` command scores the
+test partition, and only test evidence can form a release candidate. This separation
+does not yet enforce one-time holdout access: operators must not tune against repeated
+test evaluations. Older simulation artifacts without explicit partition bindings
+must be regenerated, not silently treated as comparable.
 
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
 (`PII_WORKSPACE_MANIFEST`) and a release-candidate, simulation or frontier hash

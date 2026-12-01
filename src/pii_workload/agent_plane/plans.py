@@ -7,7 +7,7 @@ from pii_workload.data_plane.splits import verified_split_documents
 
 MAX_EXPERIMENTS = 8
 MAX_BOOTSTRAP = 2000
-MAX_TEST_DOCUMENTS = 10000
+MAX_VALIDATION_DOCUMENTS = 10000
 
 
 def prepare_plan(workspace, store, profile_ref, dataset_ref, split_ref, proposal):
@@ -39,9 +39,9 @@ def prepare_plan(workspace, store, profile_ref, dataset_ref, split_ref, proposal
         seen.add((detector, policy))
         validated.append({"detector": detectors[detector], "policy": policies[policy], "bootstrap": bootstrap})
     partitions = verified_split_documents(store, dataset_ref, split_ref, workspace.workspace_id, workspace.manifest_sha256)
-    test_count = len(partitions["test"])
-    if not 1 <= test_count <= MAX_TEST_DOCUMENTS:
-        raise ValueError("test document count exceeds allowed budget")
+    test_count = len(partitions["validation"])
+    if not 1 <= test_count <= MAX_VALIDATION_DOCUMENTS:
+        raise ValueError("validation document count exceeds allowed budget")
     # Recompute the source profile; an arbitrary content-addressed claim is insufficient.
     if profile_corpus(workspace, store) != profile_ref:
         raise ValueError("profile does not match current source measurements")
@@ -53,8 +53,8 @@ def prepare_plan(workspace, store, profile_ref, dataset_ref, split_ref, proposal
                       "workspace_manifest_sha256": workspace.manifest_sha256,
                       "corpus_profile_sha256": profile_ref, "dataset_release": dataset_ref,
                       "split_manifest_sha256": split_ref, "rationale": rationale,
-                      "experiments": validated, "test_documents": test_count,
+                      "experiments": validated, "validation_documents": test_count, "scored_partition": "validation",
                       "budget": {"max_experiments": MAX_EXPERIMENTS, "max_bootstrap": MAX_BOOTSTRAP,
-                                 "max_test_documents": MAX_TEST_DOCUMENTS},
+                                 "max_validation_documents": MAX_VALIDATION_DOCUMENTS},
                       "status": "AWAITING_OPERATOR_EXECUTION", "authority": "ADVISORY",
                       "release_approval": "NOT_VERIFIED"})

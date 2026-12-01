@@ -25,7 +25,7 @@ def inspect_artifact(workspace, store, artifact_sha256):
     for ref in refs:
         simulation = scoped(ref, "policy_simulation")
         verify_policy_measurement(store, simulation)
-        for key in ("dataset_release", "split_manifest_sha256"):
+        for key in ("dataset_release", "split_manifest_sha256", "scored_partition"):
             if simulation[key] != report[key]:
                 raise ValueError("frontier contains incomparable inputs")
         evaluation_ref = simulation["detector_evaluation_sha256"]
@@ -37,11 +37,11 @@ def inspect_artifact(workspace, store, artifact_sha256):
         partitions = verified_split_documents(store, evaluation["dataset_release"], evaluation["split_manifest_sha256"],
                                               workspace.workspace_id, workspace.manifest_sha256)
         predictions = scoped(evaluation["predictions_sha256"], "detector_predictions")
-        for key in ("dataset_release", "split_manifest_sha256", "eval_run_id"):
+        for key in ("dataset_release", "split_manifest_sha256", "eval_run_id", "scored_partition"):
             if predictions[key] != evaluation[key]:
                 raise ValueError("prediction scope mismatch")
         members = {doc["document_key"]: doc for doc in predictions["documents"]}
-        test_docs = partitions["test"]
+        test_docs = partitions[evaluation["scored_partition"]]
         if len(members) != len(predictions["documents"]) or set(members) != {doc["document_key"] for doc in test_docs}:
             raise ValueError("prediction membership mismatch")
         if any(members[doc["document_key"]]["input_sha256"] != content_hash(doc) for doc in test_docs):
@@ -49,7 +49,7 @@ def inspect_artifact(workspace, store, artifact_sha256):
         if evaluation["detector"] not in [dict(item) for item in workspace.detectors] or simulation["policy"] not in [dict(item) for item in workspace.policies]:
             raise ValueError("implementation registry identity mismatch")
         rows.append({"policy": simulation["policy"]["id"], "detector": evaluation["detector"]["id"],
-                     "test_documents": len(partitions["test"]),
+                     "scored_partition": evaluation["scored_partition"], "scored_documents": len(test_docs),
                      "residual_annotated_character_rate": simulation["residual_annotated_character_rate"],
                      "unannotated_masking_rate": simulation["unannotated_masking_rate"],
                      "simulation_sha256": ref})
