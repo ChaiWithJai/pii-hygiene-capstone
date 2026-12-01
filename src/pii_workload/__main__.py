@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "profile", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["validate", "profile", "plan", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -50,6 +50,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evaluation")
     parser.add_argument("--policy")
     parser.add_argument("--simulation", action="append")
+    parser.add_argument("--profile")
+    parser.add_argument("--proposal", type=Path)
     args = parser.parse_args(argv)
     if args.command == "detectors":
         from pii_workload.data_plane.experiments import builtin_detectors
@@ -61,6 +63,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "plan":
+        from pii_workload.agent_plane.plans import prepare_plan
+        if not all((args.profile, args.proposal, args.dataset_release, args.split_manifest)):
+            parser.error("plan requires profile, proposal, dataset-release and split-manifest")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        if args.proposal.stat().st_size > 65536:
+            parser.error("proposal exceeds 64 KiB")
+        proposal = json.loads(args.proposal.read_text())
+        digest = prepare_plan(workspace, store, args.profile, args.dataset_release, args.split_manifest, proposal)
+        print(json.dumps({"experiment_plan_sha256": digest, "execution": "NOT_STARTED"}))
+        return 0
     if args.command == "profile":
         from pii_workload.data_plane.profiling import profile_corpus
         workspace = Workspace.load(args.workspace)

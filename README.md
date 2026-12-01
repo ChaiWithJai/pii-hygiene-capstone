@@ -78,6 +78,17 @@ annotations do not establish a PII-free negative; annotation completeness remain
 `NOT_VERIFIED`. This is measured input for research planning, not an implemented
 autonomous planning loop or a replacement for quarantine and split validation.
 
+`pii-data-agent plan --workspace workspace.json --profile PROFILE_HASH
+--dataset-release DATASET_HASH --split-manifest SPLIT_HASH --proposal proposal.json`
+validates an untrusted JSON proposal and persists an advisory experiment plan.
+The proposal has exactly `rationale` and `experiments`; each experiment has
+`detector`, `policy`, and `bootstrap` (20–2000). Only declared built-in implementations
+are accepted, with at most eight distinct detector/policy pairs and 10,000 test
+documents. Source profile measurements are recomputed and split membership is
+verified. The plan remains `AWAITING_OPERATOR_EXECUTION`; this command does not
+execute model-supplied code, experiments, or approvals. Automated proposal generation
+and an explicitly approved executor are still separate integration work.
+
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
 (`PII_WORKSPACE_MANIFEST`) and a release-candidate, simulation or frontier hash
 (`PII_WORKSPACE_REVIEW_ARTIFACT`, or entered in the panel). Mount the workspace

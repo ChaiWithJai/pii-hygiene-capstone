@@ -112,6 +112,45 @@ def test_profile_cli(experiment, capsys):
     assert report["sources"][0]["known_label_occurrences"] == {"email": 100}
 
 
+def test_experiment_plan_is_bounded_and_not_executed(experiment):
+    from pii_workload.agent_plane.plans import prepare_plan
+    from pii_workload.data_plane.profiling import profile_corpus
+    _, workspace, store, dataset, split = experiment
+    profile = profile_corpus(workspace, store)
+    proposal = {"rationale": "Compare annotation leakage with masking cost", "experiments": [
+        {"detector": "regex", "policy": "mask_detected_spans", "bootstrap": 20}]}
+    digest = prepare_plan(workspace, store, profile, dataset, split, proposal)
+    plan = store.get(digest)
+    assert prepare_plan(workspace, store, profile, dataset, split, proposal) == digest
+    assert plan["status"] == "AWAITING_OPERATOR_EXECUTION"
+    assert plan["release_approval"] == "NOT_VERIFIED"
+    assert plan["experiments"][0]["detector"] == builtin_detectors()[0]
+    with pytest.raises(ValueError, match="profile"):
+        prepare_plan(workspace, store, "0" * 64, dataset, split, proposal)
+
+
+@pytest.mark.parametrize("mutation", ["shell", "unknown_detector", "budget", "boolean", "duplicate", "too_many"])
+def test_untrusted_plan_rejects_unbounded_actions(experiment, mutation):
+    from pii_workload.agent_plane.plans import prepare_plan
+    _, workspace, store, dataset, split = experiment
+    action = {"detector": "regex", "policy": "mask_detected_spans", "bootstrap": 20}
+    proposal = {"rationale": "test", "experiments": [action]}
+    if mutation == "shell":
+        action["shell"] = "echo forbidden"
+    elif mutation == "unknown_detector":
+        action["detector"] = "arbitrary-import"
+    elif mutation == "budget":
+        action["bootstrap"] = 1000000
+    elif mutation == "boolean":
+        action["bootstrap"] = True
+    elif mutation == "duplicate":
+        proposal["experiments"] *= 2
+    else:
+        proposal["experiments"] *= 9
+    with pytest.raises(ValueError):
+        prepare_plan(workspace, store, "0" * 64, dataset, split, proposal)
+
+
 def test_two_detectors_use_identical_frozen_test_inputs(experiment):
     _, workspace, store, dataset, split = experiment
     reports = [store.get(evaluate_workspace(workspace, store, dataset, split, detector, detector, bootstrap=20))
