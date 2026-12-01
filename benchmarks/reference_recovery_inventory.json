@@ -1,0 +1,36 @@
+{
+  "observed_at_utc": "2026-12-01",
+  "reference": "Documented 1181-document holdout; no new reproduction attempt started",
+  "documented_artifact_root": "/tmp/opencode",
+  "missing": [
+    "pii-all-corrected.parquet",
+    "pii-all-corrected-lora/head.pt",
+    "pii-raw-label-lora/head.pt",
+    "pii-per-dataset-lora/head.pt",
+    "pii-holdout/predictions.jsonl",
+    "pii-holdout/arbitrage_final.json",
+    "pii-model-env"
+  ],
+  "cached_models": [
+    {
+      "repo": "openai/privacy-filter",
+      "revision": "7ffa9a043d54d1be65afb281eddf0ffbe629385b",
+      "present_files_checksum_verified": 6,
+      "remote_files_missing_locally": 19,
+      "full_snapshot_verification": "FAIL_MISSING_FILES"
+    },
+    {
+      "repo": "fastino/gliner2-privacy-filter-PII-multi",
+      "revision": "1cb4166094dc58fa8d836429f060d6c95f62b495",
+      "present_files_checksum_verified": 6,
+      "remote_files_missing_locally": 3,
+      "full_snapshot_verification": "FAIL_MISSING_FILES"
+    }
+  ],
+  "verification_method": "hf cache list --revisions; hf cache verify pinned revisions with and without --fail-on-missing-files; exact local artifact checks",
+  "interpretation": "Base weights are present and existing cached files pass checksum verification. Full snapshots are incomplete. This does not establish that model loading works or recover trained adapters, corrected corpus, original membership or predictions.",
+  "next_recovery_requirement": "Recover the corrected corpus construction and exact membership before any new training attempt. If original artifacts cannot be recovered, label any rebuilt corpus/training as a new reproduction attempt, not the original benchmark.",
+  "downloaded": false,
+  "trained": false,
+  "original_benchmark_reproduced": false
+}

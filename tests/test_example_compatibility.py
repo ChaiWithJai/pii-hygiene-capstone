@@ -63,6 +63,7 @@ def test_reference_scoring_and_report_outputs_survive_relocation(tmp_path):
 def test_benchmark_preflight_never_equates_presence_with_reproduction(tmp_path):
     from examples.post_training_privacy_filter.benchmark_preflight import REQUIRED, inventory
     missing = inventory(tmp_path)
+    assert missing["artifacts"]["corrected_corpus"]["relative_path"] == "pii-all-corrected.parquet"
     assert set(missing["missing_roles"]) == set(REQUIRED)
     for relative in REQUIRED.values():
         path = tmp_path / relative

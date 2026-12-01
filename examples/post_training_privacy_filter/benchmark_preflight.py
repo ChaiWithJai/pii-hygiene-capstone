@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 REQUIRED = {
+    "corrected_corpus": "pii-all-corrected.parquet",
     "predictions": "pii-holdout/predictions.jsonl",
     "corrected_adapter": "pii-all-corrected-lora/head.pt",
     "raw_adapter": "pii-raw-label-lora/head.pt",
