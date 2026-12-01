@@ -163,6 +163,9 @@ Workspace release candidates can now be submitted directly to both canonical jud
 PYTHONPATH=.:src python -m agent.workspace_contract_review --workspace workspace.json --candidate SHA256 --phase final
 ```
 
+For a standalone installed package, use `python -m pii_workload.governance_plane.contract_review`
+with the same arguments.
+
 This rechecks the candidate graph and saves a checkpoint, frozen measured metadata,
 canonical document snapshots and both atomic finding reports in the workspace artifact
 store. `--narrative` optionally invokes the existing OpenCode judges; failures preserve
@@ -173,8 +176,14 @@ cross-detector split reuse, second-workspace adoption or the original training b
 The reviewer panel accepts the resulting checkpoint hash and displays recorded
 preliminary/final verdicts, atomic findings, narrative availability and canonical
 snapshot/evidence references. It verifies report bindings but does not attest or
-rerun historical judge execution. This command is not yet automatically invoked
-by the workspace execution DAG.
+rerun historical judge execution. The `recommend` command automatically creates a
+deterministic preliminary contract checkpoint and returns its hash alongside the
+candidate hash. A final checkpoint remains an explicit re-review, not human
+certification. The complete exploratory execution-to-human-disposition DAG is not
+yet implemented. Deterministic judges and build-time snapshots of the root canonical
+documents are included in the installable package; old `agent` imports remain
+compatibility aliases. Standalone installs do not include the optional checkout
+OpenCode/warehouse adapter, so requested narratives there remain `UNAVAILABLE`.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;

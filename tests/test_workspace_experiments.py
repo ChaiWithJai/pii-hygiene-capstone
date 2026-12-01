@@ -354,6 +354,19 @@ def test_workspace_contract_review_cannot_hide_changed_source(experiment):
     assert next(f for f in report["findings"] if f["requirement_id"] == "RFC-IDENTITY-001")["result"] == "FAIL"
 
 
+def test_recommend_cli_returns_preliminary_contract_checkpoint(experiment, capsys):
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "recommend_cli", bootstrap=20)
+    simulation = simulate_policy(workspace, store, evaluation, "mask_detected_spans")
+    assert main(["recommend", "--workspace", str(path), "--simulation", simulation]) == 0
+    output = json.loads(capsys.readouterr().out)
+    checkpoint = store.get(output["contract_checkpoint_sha256"])
+    assert checkpoint["phase"] == "preliminary"
+    assert checkpoint["candidate_sha256"] == output["release_candidate_sha256"]
+    assert output["release_approval"] == "NOT_VERIFIED"
+    assert set(checkpoint["reviews"]) == {"prd", "rfc"}
+
+
 def test_reviewer_projection_is_metadata_only_and_never_certifies(experiment):
     from app.workspace_review import review_artifact
     path, workspace, store, dataset, split = experiment

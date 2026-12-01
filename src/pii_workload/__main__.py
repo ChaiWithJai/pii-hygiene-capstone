@@ -108,12 +108,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "recommend":
         from pii_workload.governance_plane.candidates import prepare_candidate
+        from pii_workload.governance_plane.contract_review import review_candidate
         if not args.simulation or len(args.simulation) != 1:
             parser.error("recommend requires exactly one --simulation")
         workspace = Workspace.load(args.workspace)
         store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
         digest = prepare_candidate(workspace, store, args.simulation[0])
-        print(json.dumps({"release_candidate_sha256": digest, "release_approval": "NOT_VERIFIED"}))
+        checkpoint = review_candidate(workspace, store, digest, phase="preliminary")
+        print(json.dumps({"release_candidate_sha256": digest,
+                          "contract_checkpoint_sha256": checkpoint,
+                          "release_approval": "NOT_VERIFIED"}))
         return 0
     if args.command in {"simulate", "frontier"}:
         from pii_workload.data_plane.policies import privacy_utility_frontier, simulate_policy

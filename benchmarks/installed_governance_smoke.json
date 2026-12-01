@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "build": "uv build: source distribution, then wheel",
+  "execution": "isolated uv environment, Python -I, cwd /tmp, numpy-only declared dependency",
+  "prd_requirement_count": 23,
+  "rfc_requirement_count": 13,
+  "standalone_narrative": "UNAVAILABLE (checkout adapter absent)",
+  "recommend_candidate": "e1759a2f0c9f4d0ecee0fd48b144416791b7e695fcc584ae46d78c69dc708466",
+  "preliminary_checkpoint": "cb4a22c5cb8490089df0adfdd7d24fbaa9db67057af0bd231138953f1b31ba45",
+  "release_approval": "NOT_VERIFIED",
+  "limitations": "Synthetic existing workspace. Not original benchmark reproduction, authenticated human certification, or an installed OpenCode narrative execution. Parent implemented this packaging integration."
+}

@@ -39,6 +39,14 @@ jobs:
       - name: Run unit tests
         run: python -m pytest tests -q
 
+      - name: Verify standalone governance package
+        run: |
+          python -m pip wheel --no-deps . -w /tmp/pii-wheel
+          python -m venv /tmp/pii-installed
+          /tmp/pii-installed/bin/pip install /tmp/pii-wheel/*.whl
+          cd /tmp
+          /tmp/pii-installed/bin/python -I -c 'from pii_workload.governance_plane.prd_product_agent import evaluate_prd; from pii_workload.governance_plane.rfc_architecture_agent import evaluate_rfc; from pii_workload.governance_plane.contract_review import run_opencode_review; assert len(evaluate_prd({})) == 23; assert len(evaluate_rfc({})) == 13; assert run_opencode_review()[0] == "UNAVAILABLE"'
+
   app:
     name: Streamlit app lint and pytest
     runs-on: ubuntu-latest
