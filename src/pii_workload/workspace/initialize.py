@@ -11,7 +11,70 @@ from pii_workload.agent_plane.preparation import prepare_corpus, render_preparat
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.data_plane.experiments import builtin_detectors
 from pii_workload.data_plane.policies import builtin_policies
-from pii_workload.workspace.manifest import Workspace, file_hash
+from pii_workload.workspace.manifest import Workspace, file_hash, identifier
+
+
+def collect_contract(*, ask=None, emit=print):
+    """Gather explicit choices without writing, guessing labels, or choosing thresholds."""
+    ask = ask or input
+    emit("Local workspace setup. No experiment runs. Enter :q to cancel without creating a workspace.")
+    emit("If you do not know these decisions yet, cancel and use prepare --source for local inspection.")
+
+    def required(prompt):
+        while True:
+            value = ask(prompt).strip()
+            if value == ":q":
+                raise ValueError("Setup cancelled; no workspace created")
+            if value:
+                return value
+            emit("An explicit value is required; :q cancels.")
+
+    workspace_id = required("Workspace ID (letters, digits, dots, underscores or hyphens): ")
+    identifier(workspace_id)
+    intended_use = required("What will this dataset be used for? ")
+    rights = required("Why may you use this corpus? (declaration, not verified permission): ")
+    emit("Map source column names. Text must already be a string; this setup does not flatten or join tokens.")
+    fields = {key: required(prompt) for key, prompt in (
+        ("id", "Document ID column: "), ("text", "Training text column: "),
+        ("spans", "Annotation spans column (missing values remain unknown, not empty labels): "))}
+    taxonomy = {}
+    emit("Define the labels you intend to evaluate; use exact label IDs, not guessed mappings.")
+    while True:
+        label = required("Label ID: ")
+        identifier(label)
+        if label in taxonomy:
+            emit("That label already exists; choose a distinct ID.")
+            continue
+        taxonomy[label] = required("What does this label mean? ")
+        another = required("Add another label? Type yes or no: ").lower()
+        while another not in {"yes", "no"}:
+            another = required("Please type yes or no (:q cancels): ").lower()
+        if another == "no":
+            break
+    risk = {}
+    for key, explanation in (
+        ("max_leakage_rate", "Maximum residual annotated-character fraction after masking"),
+        ("max_utility_loss", "Maximum masked fraction of unannotated characters (utility proxy, not training quality)"),
+        ("max_quarantine_rate", "Maximum fraction of records quarantined by validation"),
+    ):
+        while True:
+            answer = required(explanation + " [0..1, no default]: ")
+            try:
+                value = float(answer)
+            except ValueError:
+                emit("Enter a finite number from 0 to 1, or :q to cancel.")
+                continue
+            if not 0 <= value <= 1:
+                emit("Enter a finite number from 0 to 1, or :q to cancel.")
+                continue
+            risk[key] = value
+            break
+    contract = {"workspace_id": workspace_id, "intended_use": intended_use, "rights": rights,
+                "fields": fields, "taxonomy": taxonomy, "risk": risk}
+    emit("Review your decisions (no source data copied yet):\n" + json.dumps(contract, indent=2))
+    if required("Type CREATE to copy the source into a new private workspace, or :q to cancel: ") != "CREATE":
+        raise ValueError("Setup not confirmed; no workspace created")
+    return contract
 
 
 def _private_write(path, data):

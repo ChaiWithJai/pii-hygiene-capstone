@@ -135,8 +135,19 @@ not the original checkpoint benchmark, a production model comparison, or approva
 to release a dataset. Running `demo` authorizes only this fixed synthetic workload;
 real-corpus experiments still require an explicitly confirmed plan.
 
-For your own corpus, initialize from explicit decisions without manually calculating
-hashes or registry entries:
+For your own corpus, answer the setup questions without writing a configuration file:
+
+```bash
+pii-data-agent init --source corpus.jsonl --format jsonl --directory my-corpus --interactive
+```
+
+Setup asks for intended use, rights, column mappings, label definitions and explicit
+risk thresholds. It shows the decisions and requires `CREATE` before copying data.
+Enter `:q` to cancel; if those decisions are not known yet, use `prepare --source`
+instead. No thresholds or labels are inferred. This does not export inspection
+drafts, join token arrays or make an unlabeled corpus ready for evaluation.
+
+For repeatable noninteractive setup, pass the same decisions as JSON:
 
 ```bash
 pii-data-agent init --source corpus.jsonl --format jsonl \
@@ -149,8 +160,7 @@ pii-data-agent init --source corpus.jsonl --format jsonl \
 `max_leakage_rate`, `max_utility_loss`, `max_quarantine_rate`, each from 0 to 1).
 These are your decisions, not inferred defaults. Rights are declarations, not
 verified permission. JSONL and CSV work with the base install; Parquet requires
-the connector's optional dependencies. Interactive decision gathering is not yet
-implemented.
+the connector's optional dependencies.
 
 The command creates a new private directory, copies source bytes, verifies hashes,
 and writes `workspace.json`, `preparation.txt`, `initialization.json` and immutable

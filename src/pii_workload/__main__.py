@@ -58,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="With prepare --source, create a private sample and run local regex/span masking; no accuracy measurement")
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
     parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
+    parser.add_argument("--interactive", action="store_true", help="Guide init decisions and confirm before copying data")
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -74,6 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.interactive and args.command != "init":
+        parser.error("--interactive is supported only by init")
     if args.annotations and args.command != "preview":
         parser.error("--annotations is supported only by preview")
     if args.join_tokens and not (args.command == "prepare" and args.source and args.text_field and args.directory):
@@ -133,11 +136,18 @@ def main(argv: list[str] | None = None) -> int:
             parser.exit(2, f"Could not prepare this source: {error}\n")
         return 0
     if args.command == "init":
-        from pii_workload.workspace.initialize import initialize_workspace
-        if not all((args.directory, args.source, args.format, args.contract)):
-            parser.error("init requires --directory, --source, --format and --contract")
-        result = initialize_workspace(args.directory, args.source, json.loads(args.contract.read_text()),
-                                      source_format=args.format)
+        from pii_workload.workspace.initialize import collect_contract, initialize_workspace
+        if not all((args.directory, args.source, args.format)) or bool(args.contract) == args.interactive:
+            parser.error("init requires --directory, --source, --format and exactly one of --contract or --interactive")
+        try:
+            if args.directory.exists() or args.directory.is_symlink():
+                raise ValueError("Choose a new directory; existing destinations are never overwritten")
+            if not args.source.is_file() or args.source.is_symlink():
+                raise ValueError("Source must be an existing regular file, not a symlink")
+            contract = collect_contract() if args.interactive else json.loads(args.contract.read_text())
+            result = initialize_workspace(args.directory, args.source, contract, source_format=args.format)
+        except (OSError, ValueError, EOFError, KeyboardInterrupt) as error:
+            parser.exit(2, f"Could not initialize workspace: {error or 'Setup interrupted'}\n")
         print(f"Workspace ready: {result['workspace']}\nPreparation report: {result['report']}")
         print("Original source preserved. No experiments started; release approval NOT_VERIFIED.")
         return 0

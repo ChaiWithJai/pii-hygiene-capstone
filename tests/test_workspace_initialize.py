@@ -6,7 +6,7 @@ import pytest
 
 from pii_workload.__main__ import main
 from pii_workload.data_plane.artifacts import ArtifactStore
-from pii_workload.workspace.initialize import copy_verified, initialize_workspace
+from pii_workload.workspace.initialize import collect_contract, copy_verified, initialize_workspace
 from pii_workload.workspace.manifest import Workspace
 
 
@@ -85,3 +85,34 @@ def test_init_cli(inputs, capsys):
     assert main(["init", "--source", str(source), "--format", "jsonl", "--contract", str(decisions),
                  "--directory", str(target)]) == 0
     assert "Preparation report:" in capsys.readouterr().out
+
+
+def test_guided_init_requires_confirmation_and_preserves_missing_labels(inputs, monkeypatch, capsys):
+    source, contract, target = inputs
+    answers = iter(["own-corpus", "test only", "synthetic fixture", "key", "body", "annotations",
+                    "email", "Email address", "no", "nan", "2", "0.01", "0.2", "0.05", "CREATE"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    original = source.read_bytes()
+    assert main(["init", "--source", str(source), "--format", "jsonl", "--directory", str(target),
+                 "--interactive"]) == 0
+    workspace = Workspace.load(target / "workspace.json")
+    assert dict(workspace.risk) == contract["risk"]
+    assert "MISSING_SPANS" in (target / "preparation.txt").read_text()
+    assert source.read_bytes() == original
+    assert "no source data copied yet" in capsys.readouterr().out
+
+
+def test_guided_init_cancel_has_no_destination(inputs, monkeypatch):
+    source, _, target = inputs
+    monkeypatch.setattr("builtins.input", lambda _: ":q")
+    with pytest.raises(SystemExit) as error:
+        main(["init", "--source", str(source), "--format", "jsonl", "--directory", str(target), "--interactive"])
+    assert error.value.code == 2
+    assert not target.exists()
+
+
+def test_guided_contract_never_accepts_unconfirmed_copy():
+    answers = iter(["example", "research", "permission declared", "id", "text", "spans",
+                    "email", "Email", "no", "0", "0", "0", "yes"])
+    with pytest.raises(ValueError, match="not confirmed"):
+        collect_contract(ask=lambda _: next(answers), emit=lambda _: None)
