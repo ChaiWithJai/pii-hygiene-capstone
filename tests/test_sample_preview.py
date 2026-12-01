@@ -13,6 +13,68 @@ from pii_workload.agent_plane.preview import preview_sample
 from pii_workload.agent_plane.sample_review import prepare_sample
 
 
+def test_preview_followup_compares_same_sample_and_policy(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('\n'.join(json.dumps({"body": text}) for text in
+                               ["Email sam@example.com", "My name is Rowan Example <script>"]))
+    original = source.read_bytes()
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample = tmp_path / "sample/sample.json"
+    first = preview_sample(sample, tmp_path / "first", "regex", "mask_detected_spans")
+    prior = first.read_bytes()
+    command = next(html.unescape(block) for block in re.findall(r"<pre>(.*?)</pre>", first.read_text(), re.S)
+                   if "--compare" in block)
+    assert main(shlex.split(command)[1:]) == 0
+    receipt = json.loads((tmp_path / "first/comparison/preview.json").read_text())
+    assert receipt["sample_sha256"] == hashlib.sha256(sample.read_bytes()).hexdigest()
+    assert receipt["changed_examples"] == 1
+    assert receipt["policy"]["id"] == "mask_detected_spans"
+    assert receipt["comparison_detector"]["id"] == "contextual"
+    assert receipt["accuracy"] == "NOT_MEASURED" and not receipt["evaluation_eligible"]
+    page = (tmp_path / "first/comparison/review.html").read_text()
+    assert page.index("Example 2:") < page.index("Example 1:")
+    assert "&lt;script&gt;" in page and "<script>" not in page
+    assert source.read_bytes() == original and first.read_bytes() == prior
+    with pytest.raises(SystemExit):
+        main(shlex.split(command)[1:])  # never overwrite a comparison
+
+
+def test_comparison_no_difference_and_changed_sample_rejected(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('{"body":"sam@example.com"}')
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample = tmp_path / "sample/sample.json"
+    page = preview_sample(sample, tmp_path / "comparison", "contextual", "mask_flagged_document", compare=True)
+    assert "No observed difference" in page.read_text()
+    assert "Inspect a disagreement" not in page.read_text()
+    assert "Inspect shared misses" in page.read_text()
+    assert json.loads((page.parent / "preview.json").read_text())["changed_examples"] == 0
+    with pytest.raises(ValueError, match="Sample changed"):
+        preview_sample(sample, tmp_path / "bad", "regex", "mask_detected_spans", compare=True, sample_sha256="wrong")
+    assert not (tmp_path / "bad").exists()
+
+
+def test_comparison_pins_drafts_and_preserves_unknown(tmp_path):
+    source = tmp_path / "corpus.jsonl"
+    source.write_text('{"body":"My name is Rowan Example"}')
+    prepare_sample(source, "body", tmp_path / "sample")
+    sample, history = tmp_path / "sample/sample.json", tmp_path / "annotations"
+    annotate(sample, history, ask=lambda _: "uncertain", emit=lambda _: None)
+    before = {p.name: p.read_bytes() for p in history.iterdir()}
+    revision = hashlib.sha256(before[sorted(before)[-1]]).hexdigest()
+    page = preview_sample(sample, tmp_path / "comparison", "regex", "mask_detected_spans",
+                          compare=True, annotations=history, annotation_sha256=revision)
+    receipt = json.loads((page.parent / "preview.json").read_text())
+    row = receipt["results"][0]
+    assert row["annotation_draft"] == row["comparison"]["result"]["annotation_draft"]
+    assert row["annotation_draft"]["status"] == "UNCERTAIN"
+    assert before == {p.name: p.read_bytes() for p in history.iterdir()}
+    with pytest.raises(ValueError, match="Annotation revision changed"):
+        preview_sample(sample, tmp_path / "bad", "regex", "mask_detected_spans",
+                       annotations=history, compare=True, annotation_sha256="wrong")
+    assert not (tmp_path / "bad").exists()
+
+
 def test_preview_consumes_verified_drafts_without_scoring_or_mutating(tmp_path):
     source = tmp_path / "corpus.jsonl"
     source.write_text(json.dumps({"body": "Mira: sam@example.com"}))

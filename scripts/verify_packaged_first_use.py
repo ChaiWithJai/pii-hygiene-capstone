@@ -1,5 +1,7 @@
 import hashlib
+import html
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -27,6 +29,16 @@ suggested = next(line for line in first.splitlines() if line.startswith("pii-dat
 run("sample_and_first_preview", shlex.split(suggested)[1:])
 sample = root / "corpus-review/sample.json"
 assert (root / "corpus-review/regex-preview/review.html").exists()
+first_page = root / "corpus-review/regex-preview/review.html"
+first_bytes = first_page.read_bytes()
+comparison_command = next(html.unescape(block) for block in re.findall(r"<pre>(.*?)</pre>", first_page.read_text(), re.S)
+                          if "--compare" in block)
+run("paired_diagnostic_comparison", shlex.split(comparison_command)[1:])
+paired = json.loads((first_page.parent / "comparison/preview.json").read_text())
+assert paired["changed_examples"] == 1
+assert paired["sample_sha256"] == hashlib.sha256(sample.read_bytes()).hexdigest()
+assert paired["accuracy"] == "NOT_MEASURED" and not paired["evaluation_eligible"]
+assert first_page.read_bytes() == first_bytes
 notes = root / "annotations"
 run("annotation_save", ["annotate", "--sample", str(sample), "--directory", str(notes)],
     "mark\nsynthetic@example.com\nEMAIL\ndone\nemail addresses\nuncertain\n")
@@ -50,6 +62,7 @@ assert saved_notes == {p.name: p.read_bytes() for p in notes.glob("revision-*.js
 report = {"status": "PASS", "stages": steps, "summed_stage_seconds": sum(s["elapsed_seconds"] for s in steps),
           "source_sha256": before, "sample_sha256": receipts[0]["sample_sha256"],
           "source_unchanged": True, "annotation_resume_verified": True, "draft_comparison_verified": True,
+          "paired_diagnostic_comparison_verified": True,
           "detectors": [{"id": r["detector"]["id"], "predicted_spans": sum(len(row["predictions"]) for row in r["results"])} for r in receipts],
           "limits": "Scripted synthetic walkthrough, not unseen-user usability, original benchmark, human approval, or before/after speedup. Draft marks inform diagnostic coverage only, not performance scoring."}
 (root / "verification.json").write_text(json.dumps(report, indent=2))

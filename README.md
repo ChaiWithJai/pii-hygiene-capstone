@@ -56,6 +56,13 @@ The opt-in `--preview` runs the fixed local regex detector and span masking imme
 no annotations or model download are needed. Omit it to inspect the sample without
 running a detector. No accuracy or release-safety claim is made.
 
+The preview includes a ready-to-copy comparison command. It runs both local
+baselines on the same sample with the same masking policy and shows changed
+examples first in one report. Sample identity (and any saved annotation revision)
+is pinned; if it changed, inspect a fresh preview first. No workspace contract or
+labels are needed. Differences in detections and masked characters are diagnostic,
+not a ranking of detector accuracy or measured downstream training utility.
+
 `corpus-review/review.html` contains up to 12 distinct examples spread across
 observed text lengths. This explicitly creates a local copy of raw text: keep the
 folder private. Files have owner-only permissions; existing directories are not

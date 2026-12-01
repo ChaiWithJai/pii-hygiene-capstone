@@ -50,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reason")
     parser.add_argument("--sample", type=Path, help="Private preparation sample.json for annotation")
     parser.add_argument("--annotations", type=Path, help="Saved annotation revision directory for preview inspection only")
+    parser.add_argument("--compare", action="store_true", help="Compare both local baselines on the same preview sample and policy")
+    parser.add_argument("--sample-sha256", help="Expected preview sample identity")
+    parser.add_argument("--annotation-sha256", help="Expected annotation revision identity")
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
@@ -75,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if (args.compare or args.sample_sha256 or args.annotation_sha256) and args.command != "preview":
+        parser.error("Comparison options are supported only by preview")
     if args.interactive and args.command not in {"init", "research"}:
         parser.error("--interactive is supported only by init or research")
     if args.annotations and args.command != "preview":
@@ -88,7 +93,9 @@ def main(argv: list[str] | None = None) -> int:
         if not all((args.sample, args.directory, args.detector, args.policy)):
             parser.error("preview requires --sample, --directory, --detector and --policy")
         try:
-            report = preview_sample(args.sample, args.directory, args.detector, args.policy, annotations=args.annotations)
+            report = preview_sample(args.sample, args.directory, args.detector, args.policy, annotations=args.annotations,
+                                    compare=args.compare, sample_sha256=args.sample_sha256,
+                                    annotation_sha256=args.annotation_sha256)
         except (OSError, ValueError, TypeError) as error:
             parser.exit(2, f"Could not preview: {error}\n")
         print(f"Inspect your private masking preview: {report}\nExploratory examples only; accuracy NOT_MEASURED.")
