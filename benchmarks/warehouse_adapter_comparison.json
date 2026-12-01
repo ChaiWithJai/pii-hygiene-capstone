@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "scope": "PostgreSQL evaluator-only adapter extraction regression",
+  "batch_id": "refactor_after_20261201",
+  "configuration": {
+    "max_docs": 4000,
+    "bootstrap": 1000
+  },
+  "revisions": {
+    "before": "f7b1581f0aa297a63323cf3f130d454d9bc3a799",
+    "after": "5a7d374a896c47b09533d7f197b28b28b4f468fd"
+  },
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "runs": [
+    {
+      "position": 0,
+      "revision": "before",
+      "code_sha": "f7b1581f0aa297a63323cf3f130d454d9bc3a799",
+      "eval_run_id": "adapter_1796093616053916349_before",
+      "wall_seconds": 11.815014275998692,
+      "user_seconds": 8.29,
+      "system_seconds": 1.02,
+      "peak_rss_kib": 854720,
+      "membership_sha256": "0ebe2cd7068dc7b32168af1782a0d47effe8d3767f75ae577cace858008aae88",
+      "metrics_sha256": "674b95c0bb49362c905b9a766f557a56c1ffaa335fe786c6698d943d39b29b75",
+      "documents": 3478,
+      "test_documents": 522,
+      "models": [
+        "regex_baseline",
+        "xx_ent_wiki_sm"
+      ],
+      "slice_rows": 308,
+      "confusion_rows": 308
+    },
+    {
+      "position": 1,
+      "revision": "after",
+      "code_sha": "5a7d374a896c47b09533d7f197b28b28b4f468fd",
+      "eval_run_id": "adapter_1796093627878832181_after",
+      "wall_seconds": 11.725653729998157,
+      "user_seconds": 8.31,
+      "system_seconds": 1.04,
+      "peak_rss_kib": 862148,
+      "membership_sha256": "0ebe2cd7068dc7b32168af1782a0d47effe8d3767f75ae577cace858008aae88",
+      "metrics_sha256": "674b95c0bb49362c905b9a766f557a56c1ffaa335fe786c6698d943d39b29b75",
+      "documents": 3478,
+      "test_documents": 522,
+      "models": [
+        "regex_baseline",
+        "xx_ent_wiki_sm"
+      ],
+      "slice_rows": 308,
+      "confusion_rows": 308
+    },
+    {
+      "position": 2,
+      "revision": "after",
+      "code_sha": "5a7d374a896c47b09533d7f197b28b28b4f468fd",
+      "eval_run_id": "adapter_1796093639613732036_after",
+      "wall_seconds": 11.660515018000297,
+      "user_seconds": 8.17,
+      "system_seconds": 1,
+      "peak_rss_kib": 862632,
+      "membership_sha256": "0ebe2cd7068dc7b32168af1782a0d47effe8d3767f75ae577cace858008aae88",
+      "metrics_sha256": "674b95c0bb49362c905b9a766f557a56c1ffaa335fe786c6698d943d39b29b75",
+      "documents": 3478,
+      "test_documents": 522,
+      "models": [
+        "regex_baseline",
+        "xx_ent_wiki_sm"
+      ],
+      "slice_rows": 308,
+      "confusion_rows": 308
+    },
+    {
+      "position": 3,
+      "revision": "before",
+      "code_sha": "f7b1581f0aa297a63323cf3f130d454d9bc3a799",
+      "eval_run_id": "adapter_1796093651282957156_before",
+      "wall_seconds": 11.915781534000416,
+      "user_seconds": 8.18,
+      "system_seconds": 1.13,
+      "peak_rss_kib": 854516,
+      "membership_sha256": "0ebe2cd7068dc7b32168af1782a0d47effe8d3767f75ae577cace858008aae88",
+      "metrics_sha256": "674b95c0bb49362c905b9a766f557a56c1ffaa335fe786c6698d943d39b29b75",
+      "documents": 3478,
+      "test_documents": 522,
+      "models": [
+        "regex_baseline",
+        "xx_ent_wiki_sm"
+      ],
+      "slice_rows": 308,
+      "confusion_rows": 308
+    }
+  ],
+  "identical_inputs": true,
+  "identical_metrics": true,
+  "median_wall_seconds": {
+    "before": 11.865397904999554,
+    "after": 11.693084373999227
+  },
+  "limits": "Four local runs; shared database/OS caches and host contention. CPU/RSS are evaluator process measurements, not PostgreSQL/GPU resources. Excludes build, ingestion, OCR, dbt, triage and human disposition. Not original checkpoint benchmark reproduction or statistical evidence of speedup.",
+  "packages": {
+    "numpy": "1.26.4",
+    "spacy": "3.7.5",
+    "scikit-learn": "1.5.2",
+    "psycopg2-binary": "2.9.10"
+  },
+  "immutable_receipts_independently_verified": 4
+}
