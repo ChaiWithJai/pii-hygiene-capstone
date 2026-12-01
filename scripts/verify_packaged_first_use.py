@@ -28,20 +28,29 @@ run("sample_and_first_preview", shlex.split(suggested)[1:])
 sample = root / "corpus-review/sample.json"
 assert (root / "corpus-review/regex-preview/review.html").exists()
 notes = root / "annotations"
-run("annotation_save", ["annotate", "--sample", str(sample), "--directory", str(notes)], "uncertain\nq\n")
-resume = run("annotation_resume", ["annotate", "--sample", str(sample), "--directory", str(notes)], "q\n")
+run("annotation_save", ["annotate", "--sample", str(sample), "--directory", str(notes)],
+    "mark\nsynthetic@example.com\nEMAIL\ndone\nemail addresses\nuncertain\n")
+resume = run("annotation_resume", ["annotate", "--sample", str(sample), "--directory", str(notes)], "next\nq\n")
 assert "[UNCERTAIN]" in resume
+saved_notes = {p.name: p.read_bytes() for p in notes.glob("revision-*.json")}
 for detector in ("regex", "contextual"):
     run(detector + "_preview", ["preview", "--sample", str(sample), "--detector", detector,
-        "--policy", "mask_detected_spans", "--directory", str(root / detector)])
+        "--policy", "mask_detected_spans", "--annotations", str(notes), "--directory", str(root / detector)])
 assert hashlib.sha256(source.read_bytes()).hexdigest() == before
 receipts = [json.loads((root / name / "preview.json").read_text()) for name in ("regex", "contextual")]
 assert receipts[0]["sample_sha256"] == receipts[1]["sample_sha256"]
 assert all(r["accuracy"] == "NOT_MEASURED" and r["evaluation_eligible"] is False for r in receipts)
+for receipt in receipts:
+    drafts = [row["annotation_draft"] for row in receipt["results"]]
+    assert [d["status"] for d in drafts] == ["REVIEWED", "UNCERTAIN"]
+    assert drafts[0]["marks"][0]["masked_characters"] == len("synthetic@example.com")
+    assert drafts[1]["marks"] == []
+    assert receipt["annotation_revision_sha256"] == hashlib.sha256(saved_notes[sorted(saved_notes)[-1]]).hexdigest()
+assert saved_notes == {p.name: p.read_bytes() for p in notes.glob("revision-*.json")}
 report = {"status": "PASS", "stages": steps, "summed_stage_seconds": sum(s["elapsed_seconds"] for s in steps),
           "source_sha256": before, "sample_sha256": receipts[0]["sample_sha256"],
-          "source_unchanged": True, "annotation_resume_verified": True,
+          "source_unchanged": True, "annotation_resume_verified": True, "draft_comparison_verified": True,
           "detectors": [{"id": r["detector"]["id"], "predicted_spans": sum(len(row["predictions"]) for row in r["results"])} for r in receipts],
-          "limits": "Scripted synthetic walkthrough, not unseen-user usability, original benchmark, human approval, or before/after speedup. No annotation decisions consumed by preview."}
+          "limits": "Scripted synthetic walkthrough, not unseen-user usability, original benchmark, human approval, or before/after speedup. Draft marks inform diagnostic coverage only, not performance scoring."}
 (root / "verification.json").write_text(json.dumps(report, indent=2))
 print(json.dumps(report, indent=2))

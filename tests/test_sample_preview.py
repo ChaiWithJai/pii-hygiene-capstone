@@ -74,6 +74,9 @@ def test_prepare_preview_combines_confirmed_sample_and_masking(tmp_path, capsys)
     args = ["prepare", "--source", str(source), "--text-field", "body", "--directory", str(target), "--preview"]
     assert main(args) == 0
     assert (target / "regex-preview/review.html").exists()
+    sample_page = (target / "review.html").read_text()
+    assert 'href="regex-preview/review.html"' in sample_page
+    assert "pii-data-agent preview" not in sample_page
     assert "Accuracy NOT_MEASURED" in capsys.readouterr().out
     assert source.read_bytes() == original
     with pytest.raises(SystemExit) as error:

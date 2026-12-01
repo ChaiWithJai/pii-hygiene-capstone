@@ -109,12 +109,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if args.text_field:
                 from pii_workload.agent_plane.sample_review import prepare_sample
-                path = prepare_sample(args.source, args.text_field, args.directory, join_tokens=args.join_tokens)
+                path = prepare_sample(args.source, args.text_field, args.directory,
+                                      join_tokens=args.join_tokens, with_preview=args.preview)
                 print(f"Open your private review sample: {path}\nContains raw text; do not publish this folder. No labels created.")
                 if args.preview:
-                    from pii_workload.agent_plane.preview import preview_sample
-                    preview_path = preview_sample(args.directory / "sample.json", args.directory / "regex-preview",
-                                                  "regex", "mask_detected_spans")
+                    preview_path = args.directory.resolve() / "regex-preview/review.html"
                     print(f"Inspect your private masking preview: {preview_path}\n"
                           "Local regex detector with span masking. Accuracy NOT_MEASURED; review remaining sensitive text.")
             else:
