@@ -3,7 +3,7 @@
 import math
 
 
-def _number(value):
+def valid_measurement(value):
     if type(value) not in (int, float):
         return False
     try:
@@ -19,10 +19,10 @@ def summarize_stages(records, batch_id, eval_run_id):
 
     def aggregate(fields, operation):
         values = [record.get(field) for record in selected for field in fields]
-        if not values or not all(_number(value) for value in values):
+        if not values or not all(valid_measurement(value) for value in values):
             return None
         result = operation(values)
-        return result if _number(result) else None
+        return result if valid_measurement(result) else None
 
     return {
         "attempts": len(selected),

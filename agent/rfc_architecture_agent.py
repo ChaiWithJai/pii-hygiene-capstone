@@ -14,6 +14,7 @@ from typing import Any
 
 from agent.contract_types import Finding, Requirement, finding, overall_verdict
 from agent.requirement_inventory import load_inventory
+from pii_workload.runtime.evidence_metrics import valid_measurement
 
 RFC_AGENT_VERSION = "1.0.0"
 RFC_INVENTORY_VERSION, RFC_REQUIREMENTS = load_inventory("rfc")
@@ -324,9 +325,11 @@ def profile_workload(evidence: Mapping[str, Any]) -> dict[str, Any]:
             status = raw.get("status", "NOT_VERIFIED")
         else:
             name, duration, status = str(raw), None, "NOT_VERIFIED"
-        stages.append({"name": name, "duration_seconds": duration, "status": status})
-    measured = [stage for stage in stages if isinstance(stage["duration_seconds"], int | float)]
-    total = sum(float(stage["duration_seconds"]) for stage in measured) if measured else None
+        stages.append({"name": name, "duration_seconds": duration if valid_measurement(duration) else None, "status": status})
+    measured = [stage for stage in stages if valid_measurement(stage["duration_seconds"])]
+    total = sum(float(stage["duration_seconds"]) for stage in measured) if measured and len(measured) == len(stages) else None
+    if not valid_measurement(total):
+        total = None
     dominant = max(measured, key=lambda item: float(item["duration_seconds"]))["name"] if measured else None
     resources = _section(evidence, "observability", "telemetry") or _section(evidence, "resource_metrics")
     human = _section(evidence, "human_review", "review")
@@ -342,8 +345,8 @@ def profile_workload(evidence: Mapping[str, Any]) -> dict[str, Any]:
         "dominant_stage": dominant,
         "resumed": runtime.get("resumed", runtime.get("resumed_or_failed", "NOT_VERIFIED")),
         "fresh_run": runtime.get("fresh_run", "NOT_VERIFIED"),
-        "cpu_verified": bool(resources.get("cpu")),
-        "memory_verified": bool(resources.get("memory", resources.get("peak_ram_mb"))),
+        "cpu_verified": valid_measurement(resources.get("cpu")),
+        "memory_verified": valid_measurement(resources.get("memory", resources.get("peak_ram_mb"))),
         "human_disposition": human.get("status", "NOT_VERIFIED"),
         "human_review_seconds": human.get("duration_seconds", "NOT_VERIFIED"),
     }

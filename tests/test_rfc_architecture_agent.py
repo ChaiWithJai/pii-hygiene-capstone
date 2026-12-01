@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from agent.rfc_architecture_agent import (
     RFC_REQUIREMENTS,
     build_rfc_review,
@@ -114,6 +116,25 @@ def test_workload_profile_identifies_dominant_stage_and_unknowns() -> None:
     sparse = profile_workload({"runtime": {"stages": ["ingest"]}})
     assert sparse["measured_stage_seconds"] is None
     assert sparse["human_review_seconds"] == "NOT_VERIFIED"
+
+
+@pytest.mark.parametrize("value", [True, False, -1, float("nan"), float("inf"), -float("inf"), "0", None, 10**1000])
+def test_invalid_telemetry_cannot_be_verified(value):
+    profile = profile_workload({"runtime": {"stages": [{"name": "invalid", "duration_seconds": value}]},
+                                "resource_metrics": {"cpu": value, "peak_ram_mb": value}})
+    assert profile["measured_stage_seconds"] is None
+    assert profile["dominant_stage"] is None
+    assert not profile["cpu_verified"]
+    assert not profile["memory_verified"]
+
+
+def test_zero_measurements_are_verified_but_partial_duration_is_unknown():
+    profile = profile_workload({"runtime": {"stages": [{"name": "zero", "duration_seconds": 0}]},
+                                "resource_metrics": {"cpu": 0, "peak_ram_mb": 0.0}})
+    assert profile["measured_stage_seconds"] == 0
+    assert profile["cpu_verified"] and profile["memory_verified"]
+    partial = profile_workload({"runtime": {"stages": [{"duration_seconds": 5}, {}]}})
+    assert partial["measured_stage_seconds"] is None
 
 
 def test_review_verdict_uses_worst_result_and_is_structured() -> None:
