@@ -19,6 +19,8 @@ def load_draft(sample_path, directory, *, create=False):
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("Invalid sample record")
+        if type(row.get("record_number")) is not int or row["record_number"] < 1:
+            raise ValueError("Invalid sample record number")
         text = row.get("text")
         if not isinstance(text, str) or hashlib.sha256(text.encode()).hexdigest() != row.get("text_sha256"):
             raise ValueError("Sample text identity mismatch")
@@ -50,8 +52,16 @@ def load_draft(sample_path, directory, *, create=False):
             raise ValueError("Invalid annotation revision")
         if revision.get("sample_sha256") != sample_hash or revision.get("previous_sha256") != previous:
             raise ValueError("Annotation history belongs to another sample or is damaged")
+        _validate_state(revision, rows)
         state = revision
         previous = hashlib.sha256(payload).hexdigest()
+    _validate_state(state, rows)
+    return state, rows, previous, len(revisions)
+
+
+def _validate_state(state, rows):
+    if state.get("kind") != "annotation_draft" or type(state.get("schema_version")) is not int or state["schema_version"] != 1:
+        raise ValueError("Invalid annotation draft schema")
     if not isinstance(state.get("records"), list) or any(not isinstance(r, dict) for r in state["records"]):
         raise ValueError("Invalid annotation records")
     if state.get("evaluation_eligible") is not False:
@@ -59,6 +69,10 @@ def load_draft(sample_path, directory, *, create=False):
     if [r.get("text_sha256") for r in state["records"]] != [r["text_sha256"] for r in rows]:
         raise ValueError("Annotation record identity mismatch")
     for row, draft in zip(rows, state["records"], strict=True):
+        if type(draft.get("record_number")) is not int or draft["record_number"] != row["record_number"]:
+            raise ValueError("Annotation record number mismatch")
+        if "scope" not in draft or (draft["scope"] is not None and not isinstance(draft["scope"], str)):
+            raise ValueError("Invalid annotation scope")
         if draft.get("status") not in {"NOT_REVIEWED", "IN_PROGRESS", "UNCERTAIN", "REVIEWED"}:
             raise ValueError("Invalid annotation status")
         if draft["status"] == "REVIEWED" and not (isinstance(draft.get("scope"), str) and draft["scope"].strip()):
@@ -71,7 +85,6 @@ def load_draft(sample_path, directory, *, create=False):
                     or not 0 <= span["start"] < span["end"] <= len(row["text"])
                     or not isinstance(span.get("label"), str) or not span["label"].strip()):
                 raise ValueError("Invalid annotation span")
-    return state, rows, previous, len(revisions)
 
 
 def annotate(sample_path, directory, *, ask=input, emit=print):

@@ -3,7 +3,7 @@ import stat
 
 import pytest
 
-from pii_workload.agent_plane.annotation import annotate
+from pii_workload.agent_plane.annotation import annotate, load_draft
 from pii_workload.agent_plane.sample_review import prepare_sample
 
 
@@ -17,6 +17,28 @@ def sample(tmp_path):
 def run(path, directory, answers):
     answers = iter(answers)
     return annotate(path, directory, ask=lambda _: next(answers), emit=lambda _: None)
+
+
+@pytest.mark.parametrize("mutation", ["kind", "schema", "record_number", "scope"])
+def test_malformed_saved_draft_is_rejected_read_only(tmp_path, mutation):
+    _, path, directory = sample(tmp_path)
+    run(path, directory, ["q"])
+    revision = directory / "revision-000000.json"
+    value = json.loads(revision.read_text())
+    if mutation == "kind":
+        value["kind"] = "evaluation"
+    elif mutation == "schema":
+        value["schema_version"] = True
+    elif mutation == "record_number":
+        value["records"][0]["record_number"] = 99
+    else:
+        del value["records"][0]["scope"]
+    revision.write_text(json.dumps(value))
+    before = revision.read_bytes()
+    with pytest.raises(ValueError):
+        load_draft(path, directory)
+    assert revision.read_bytes() == before
+    assert len(list(directory.iterdir())) == 1
 
 
 def test_mark_quit_resume_unicode_and_private_revisions(tmp_path):
