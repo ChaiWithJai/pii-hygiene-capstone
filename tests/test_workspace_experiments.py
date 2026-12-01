@@ -303,6 +303,57 @@ def test_training_consumer_rejects_foreign_split(experiment):
         load_workspace_inputs(path, dataset, store.put(altered))
 
 
+def test_workspace_contract_checkpoints_preserve_unknowns_and_bind_evidence(experiment, monkeypatch):
+    import agent.workspace_contract_review as contract_module
+    from agent.workspace_contract_review import review_candidate
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    _, workspace, store, dataset, split = experiment
+    monkeypatch.setattr(contract_module, "run_opencode_review",
+                        lambda *args: ("UNAVAILABLE", None, "provider unavailable"))
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "contracts", bootstrap=20)
+    candidate = prepare_candidate(workspace, store, simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    checkpoints = [store.get(review_candidate(workspace, store, candidate, phase=phase))
+                   for phase in ("preliminary", "final")]
+    assert checkpoints[0]["reviews"] != checkpoints[1]["reviews"]
+    for checkpoint in checkpoints:
+        assert checkpoint["candidate_sha256"] == candidate
+        assert checkpoint["release_approval"] == "NOT_VERIFIED"
+        bundle = store.get(checkpoint["evidence_sha256"])
+        assert bundle["data_quality"]["validated_documents"] == 100
+        assert "fixed_identical_splits" not in bundle["ml"]
+        for kind, digest in checkpoint["reviews"].items():
+            report = store.get(digest)
+            assert report["narrative_status"] == "NOT_REQUESTED"
+            assert report["evidence_sha256"] == checkpoint["evidence_sha256"]
+            assert store.get(report["canonical_snapshot_sha256"])["document"].startswith("# " + kind.upper())
+            findings = {f["requirement_id"]: f for f in report["findings"]}
+            if kind == "prd":
+                assert findings["PRD-2.1-ATTRIBUTION"]["result"] == "PASS"
+                assert findings["PRD-DOGFOOD-001"]["result"] == "NOT_VERIFIED"
+                assert findings["PRD-RELEASE-001"]["result"] == "NOT_VERIFIED"
+            else:
+                assert findings["RFC-HUMAN-001"]["result"] == "NOT_VERIFIED"
+                assert findings["RFC-IDENTITY-001"]["result"] == "NOT_VERIFIED"
+    with_narrative = store.get(review_candidate(workspace, store, candidate, narrative=True))
+    for kind, digest in with_narrative["reviews"].items():
+        report = store.get(digest)
+        assert report["narrative_status"] == "UNAVAILABLE"
+        assert report["findings"] == store.get(checkpoints[1]["reviews"][kind])["findings"]
+
+
+def test_workspace_contract_review_cannot_hide_changed_source(experiment):
+    from agent.workspace_contract_review import review_candidate
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "changed", bootstrap=20)
+    candidate = prepare_candidate(workspace, store, simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    (path.parent / "source.jsonl").write_text("changed after workspace loading")
+    checkpoint = store.get(review_candidate(workspace, store, candidate))
+    report = store.get(checkpoint["reviews"]["rfc"])
+    assert report["verdict"] == "FAIL"
+    assert next(f for f in report["findings"] if f["requirement_id"] == "RFC-IDENTITY-001")["result"] == "FAIL"
+
+
 def test_reviewer_projection_is_metadata_only_and_never_certifies(experiment):
     from app.workspace_review import review_artifact
     path, workspace, store, dataset, split = experiment

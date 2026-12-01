@@ -55,6 +55,11 @@ def test_missing_evidence_is_not_inferred_as_success() -> None:
     assert {finding.result for finding in findings} == {"NOT_VERIFIED"}
 
 
+def test_document_count_does_not_imply_trust_boundary_failure_or_success():
+    findings = _by_id(evaluate_rfc({"data_quality": {"validated_documents": 100}}))
+    assert findings["RFC-TRUST-001"].result == "NOT_VERIFIED"
+
+
 @pytest.mark.parametrize("field", ["cpu", "memory"])
 @pytest.mark.parametrize("value", [True, False, "1", None, -1, float("nan"), float("inf"), {"peak": 1}, 10**400])
 def test_observability_rejects_invalid_resource_measurements(field, value) -> None:

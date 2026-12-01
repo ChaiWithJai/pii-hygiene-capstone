@@ -157,6 +157,21 @@ an explicit orchestration command, not an automatic watcher or enforcement gate;
 the parent must invoke it and act on takeover flags. Empty objections are not
 approval. The tool-level isolation limitations above apply here too.
 
+Workspace release candidates can now be submitted directly to both canonical judges:
+
+```bash
+PYTHONPATH=.:src python -m agent.workspace_contract_review --workspace workspace.json --candidate SHA256 --phase final
+```
+
+This rechecks the candidate graph and saves a checkpoint, frozen measured metadata,
+canonical document snapshots and both atomic finding reports in the workspace artifact
+store. `--narrative` optionally invokes the existing OpenCode judges; failures preserve
+deterministic findings. Preliminary and final checkpoints remain separate. Known
+binding failures become explicit contract failures; valid local bindings alone do not
+pass the broader rights/container/human contracts. A single experiment does not prove
+cross-detector split reuse, second-workspace adoption or the original training benchmark.
+This explicit command is not yet wired into the workspace execution DAG or reviewer UI.
+
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;
 the pipeline can run with synthetic fixtures. Data and generated documents are intentionally

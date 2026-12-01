@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task": "Bridge measured workspace release candidates to canonical contract judges",
+  "decision_model": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+  "implementation_model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+  "attempts": [
+    {"id": "chatcmpl-8N2sxf3mLwCkwTFMDLxBjMPp1ZMuj6tx", "result": "LFM_TRUNCATED", "completion_tokens": 500},
+    {"id": "chatcmpl-mSXw6cZWFO4hVFb4lNPbX2RvVvROfGsH", "result": "LFM_SELECTED_A_BUT_OMITTED_REQUESTED_TEST", "completion_tokens": 437},
+    {"id": "chatcmpl-EYaZsIEtOJJqfOko6jhtItIrZPIXKKX4", "result": "BONSAI_TRUNCATED_NO_DELIVERABLE", "completion_tokens": 2200}
+  ],
+  "parent_contribution": "Implemented mapping and integration, designed tests, corrected missing-trust-evidence handling after a live synthetic run. LFM was given strongly guided alternatives, not an independent architecture problem. No Bonsai code was accepted.",
+  "takeover": "Early takeover after repeated historical truncation; 30-minute mandatory threshold was not reached.",
+  "reusable_context": "A verified single experiment proves group isolation, not identical splits across comparisons. Never infer human approval or original benchmark reproduction from artifact hashes. Missing trust evidence must remain NOT_VERIFIED; explicit false is FAIL. Do not broaden a typed mapping function to accept None and then assert verification. Truncated reasoning is not code delivery.",
+  "live_synthetic_checkpoint": "3ad1caed6344cf649eb1a4fdb51868d93c5d660cc59035c9196d4dfdf9031fb7",
+  "live_synthetic_verdicts": {"prd": "FAIL", "rfc": "CONDITIONAL"},
+  "original_benchmark": "NOT_VERIFIED",
+  "limitations": "Context cache only; no demonstrated model learning. Explicit workspace review command is not yet automatic DAG/UI integration."
+}

@@ -128,9 +128,12 @@ def _trust_boundary(evidence: Mapping[str, Any], req: Requirement) -> Finding:
     keys = ("raw_is_untrusted", "validated_marts_only", "quarantine_excluded_from_agent")
     if not any(key in trust for key in keys):
         return _finding(req, "NOT_VERIFIED", "Validated-only access and quarantine exclusion were not evidenced.", "Capture query lineage and a quarantine non-leak assertion.", "trust_boundaries")
-    failed = [key for key in keys if trust.get(key) is not True]
+    failed = [key for key in keys if trust.get(key) is False]
     if failed:
         return _finding(req, "FAIL", f"Trust-boundary assertions failed or are missing: {', '.join(failed)}.", "Enforce validated marts as the sole evaluator/agent input.", "trust_boundaries")
+    missing = [key for key in keys if trust.get(key) is not True]
+    if missing:
+        return _finding(req, "NOT_VERIFIED", f"Trust-boundary evidence is incomplete: {', '.join(missing)}.", "Capture validated-only access and quarantine exclusion evidence.", "trust_boundaries")
     return _finding(req, "PASS", "Raw, quarantine, and validated zones remain separated at the agent boundary.", "None.", "trust_boundaries")
 
 
