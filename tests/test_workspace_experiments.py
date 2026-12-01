@@ -102,3 +102,29 @@ def test_policy_rejects_predictions_for_different_input(experiment):
     evaluation["predictions_sha256"] = store.put(predictions)
     with pytest.raises(ValueError, match="input hash"):
         simulate_policy(workspace, store, store.put(evaluation), "mask_detected_spans")
+
+
+def test_training_consumer_preserves_frozen_membership_and_content(experiment):
+    from examples.post_training_privacy_filter.workspace_inputs import load_workspace_inputs
+    path, _, store, dataset, split = experiment
+    samples, counts, receipt = load_workspace_inputs(path, dataset, split)
+    for partition in ("train", "validation", "test"):
+        expected = {m["document_key"] for m in store.get(split)["members"] if m["partition"] == partition}
+        assert set(samples[partition]) == expected
+        assert sum(counts[partition].values()) == len(expected)
+        for _, text, spans in samples[partition].values():
+            assert all(text[s["start"]:s["end"]] == s["value"] for s in spans)
+    assert not (set(samples["train"]) & set(samples["test"]))
+    assert receipt["subsampling"] == "NOT_PERFORMED"
+    assert receipt["human_release_approval"] == "NOT_VERIFIED"
+    assert store.get(receipt["training_inputs_sha256"])["dataset_release"] == dataset
+    assert load_workspace_inputs(path, dataset, split)[2] == receipt
+
+
+def test_training_consumer_rejects_foreign_split(experiment):
+    from examples.post_training_privacy_filter.workspace_inputs import load_workspace_inputs
+    path, _, store, dataset, split = experiment
+    altered = store.get(split)
+    altered["members"][0]["document_key"] = "foreign"
+    with pytest.raises(ValueError, match="membership"):
+        load_workspace_inputs(path, dataset, store.put(altered))

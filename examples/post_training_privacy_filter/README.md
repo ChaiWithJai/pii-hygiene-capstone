@@ -25,6 +25,22 @@ artifacts have not been recovered, so exact reproduction remains NOT_VERIFIED.
 Do not change the held-out membership, annotation/scoring policy or reference
 numbers to make a replacement experiment appear equivalent.
 
-Current integration debt: this example still reads legacy ingestion fixtures and
-training inputs. It must consume the governed workspace dataset and frozen split
-before it can serve as the completed workspace-to-training-artifact capstone proof.
+## Governed workspace inputs
+
+Preview and freeze the exact training-input receipt without loading a model:
+
+```bash
+python -m examples.post_training_privacy_filter.workspace_inputs \
+  --workspace WORKSPACE_JSON --dataset-release DATASET_SHA --split-manifest SPLIT_SHA
+```
+
+With the optional training dependencies installed, pass the same three arguments
+to `finetune_privacy_filter` instead of `--data`, plus `--model` and an empty
+`--output` directory. Workspace mode consumes all frozen train/test members,
+reserves validation members, and rejects legacy sampling caps, test skips and
+post-split SPY instantiation. Its checkpoint and metrics retain the input receipt.
+Checkpoint comparisons in this mode require the same training-input binding.
+
+This path has verified input-consumer tests, not a completed model-training run.
+The legacy `--data` path retains its original caps and split behavior for benchmark
+reproduction; workspace-mode results must not be presented as that original benchmark.

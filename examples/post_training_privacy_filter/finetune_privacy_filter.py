@@ -195,6 +195,26 @@ def add_adapters(model, rank):
 
 
 def run(args):
+    training_contract = None
+    if args.workspace:
+        from examples.post_training_privacy_filter.workspace_inputs import load_workspace_inputs
+        if args.output.exists() and any(args.output.iterdir()):
+            raise ValueError("workspace training requires an empty output directory; prior artifacts are immutable")
+        if args.data or not args.dataset_release or not args.split_manifest:
+            raise ValueError("workspace mode requires dataset-release and split-manifest, without --data")
+        if args.instantiate_spy or args.skip_test_per_source or args.train_per_source is not None or args.test_per_source is not None:
+            raise ValueError("workspace mode forbids resampling or placeholder changes after split freezing")
+        samples, counts, training_contract = load_workspace_inputs(
+            args.workspace, args.dataset_release, args.split_manifest
+        )
+    else:
+        if not args.data or args.dataset_release or args.split_manifest:
+            raise ValueError("legacy mode requires --data; workspace references require --workspace")
+        samples, counts = load_data(
+            args.data, args.train_per_source if args.train_per_source is not None else 256,
+            args.test_per_source if args.test_per_source is not None else 96,
+            args.instantiate_spy, args.skip_test_per_source
+        )
     torch.manual_seed(42)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = AutoModelForTokenClassification.from_pretrained(
@@ -202,9 +222,6 @@ def run(args):
     ).to(device).eval()
     model.requires_grad_(False)
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
-    samples, counts = load_data(
-        args.data, args.train_per_source, args.test_per_source, args.instantiate_spy, args.skip_test_per_source
-    )
     extra_labels = Counter(
         str(span["label"]).upper()
         for _, _, spans in samples["train"].values()
@@ -272,6 +289,8 @@ def run(args):
         ] if args.gliner else baseline_predictions
         for path in args.compare_checkpoints:
             checkpoint = torch.load(path, map_location=device, weights_only=True)
+            if training_contract and (checkpoint.get("training_contract") or {}).get("training_inputs_sha256") != training_contract["training_inputs_sha256"]:
+                raise ValueError(f"Checkpoint {path} is not bound to these governed training inputs")
             if Path(checkpoint["model"]).resolve() != args.model.resolve():
                 raise ValueError(f"Checkpoint {path} uses a different base model")
             projections = model.base_model.layers[-1].self_attn
@@ -330,7 +349,7 @@ def run(args):
             ]
             benchmarks.setdefault("cascade", {})[stage] = score_by_source(test_rows, accepted)
         (args.output / "metrics.json").write_text(
-            json.dumps({"sample_counts": counts, "benchmarks": benchmarks}, indent=2)
+            json.dumps({"training_contract": training_contract, "sample_counts": counts, "benchmarks": benchmarks}, indent=2)
         )
         return
     train_support = Counter(
@@ -377,6 +396,7 @@ def run(args):
         ])
     torch.save(
         {
+            "training_contract": training_contract,
             "classes": classes,
             "head": head.state_dict(),
             "model": str(args.model),
@@ -390,6 +410,7 @@ def run(args):
     )
     (args.output / "metrics.json").write_text(
         json.dumps({
+            "training_contract": training_contract,
             "sample_counts": counts, "train_support": train_support,
             "benchmarks": benchmarks, "loss": losses,
         }, indent=2)
@@ -400,10 +421,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--gliner", type=Path)
-    parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--data", type=Path)
+    parser.add_argument("--workspace", type=Path)
+    parser.add_argument("--dataset-release")
+    parser.add_argument("--split-manifest")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--train-per-source", type=int, default=256)
-    parser.add_argument("--test-per-source", type=int, default=96)
+    parser.add_argument("--train-per-source", type=int)
+    parser.add_argument("--test-per-source", type=int)
     parser.add_argument("--skip-test-per-source", type=int, default=0)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=2)
