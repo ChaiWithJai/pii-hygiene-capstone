@@ -19,9 +19,12 @@ The existing PostgreSQL/Airflow path remains available.
 
 ## Start with your own data — no labels or setup contract
 
-Requires Python 3.12 or newer. From this checkout:
+Requires Python 3.12 or newer with `venv` support. From this checkout, in a POSIX
+shell (Linux/macOS), install into an isolated environment:
 
 ```bash
+python3 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
 pii-data-agent prepare --source conversations.csv
 ```
@@ -53,10 +56,9 @@ unfinished; no labels or risk thresholds are inferred.
 
 ## Try a complete synthetic example
 
-Requires Python 3.12 or newer. From this checkout:
+After the isolated installation above (keep that environment activated):
 
 ```bash
-python -m pip install .
 pii-data-agent demo --directory my-first-project
 ```
 
