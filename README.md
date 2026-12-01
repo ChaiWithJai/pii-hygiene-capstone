@@ -42,6 +42,22 @@ sample command. This concatenates without separators and records that conversion
 it does not infer spacing, annotation offsets, labels, or values for placeholders.
 Mixed-type arrays and empty results are not usable text samples.
 
+If you already run a local OpenAI-compatible model server, an optional preparation
+helper can suggest which measured issue to investigate first:
+
+```bash
+pii-data-agent prepare --source conversations.csv \
+  --endpoint http://127.0.0.1:8192/v1/chat/completions --model YOUR_LOCAL_MODEL_ID \
+  --helper-report preparation-helper.json
+```
+
+Use a new report filename. The helper receives numeric aggregates, not field
+names, source paths or text. It chooses from supported next investigations; it
+cannot alter data, accept mappings, create labels or execute experiments. Its
+priority is advisory, not verified. All measured warnings remain visible. A
+timeout or invalid response is saved as `UNAVAILABLE`, and ordinary discovery
+remains useful. No model server is required unless you opt into this command.
+
 The first-look output offers a ready-to-copy command for each candidate. Choose
 the field you intend to inspect; length ordering is not endorsement. Names such
 as `masked_text` trigger a warning because transformed text can hide the original

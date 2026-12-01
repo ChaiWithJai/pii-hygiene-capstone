@@ -77,7 +77,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--approve-plan")
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
+    parser.add_argument("--helper-report", type=Path, help="New JSON receipt for optional local discovery helper")
     args = parser.parse_args(argv)
+    if args.helper_report and args.command != "prepare":
+        parser.error("--helper-report is supported only by prepare --source")
+    if args.command == "prepare" and any((args.endpoint, args.model, args.helper_report)):
+        if not all((args.endpoint, args.model, args.helper_report, args.source)) or args.text_field:
+            parser.error("Discovery helper requires --source, --endpoint, --model and --helper-report; omit --text-field")
+        if args.helper_report.exists() or args.helper_report.is_symlink() or not args.helper_report.parent.is_dir():
+            parser.error("Choose a new --helper-report file in an existing directory; prior evidence is never overwritten")
     if (args.compare or args.sample_sha256 or args.annotation_sha256) and args.command != "preview":
         parser.error("Comparison options are supported only by preview")
     if args.interactive and args.command not in {"init", "research"}:
@@ -128,7 +136,17 @@ def main(argv: list[str] | None = None) -> int:
                           "Local regex detector with span masking. Accuracy NOT_MEASURED; review remaining sensitive text.")
             else:
                 report = discover(args.source)
-                print(render_discovery(report))
+                print(render_discovery(report, helper_requested=bool(args.helper_report)))
+                if args.helper_report:
+                    from pii_workload.agent_plane.discovery_helper import (
+                        render_suggestion,
+                        suggest_next,
+                    )
+                    from pii_workload.agent_plane.sample_review import _write_private
+                    receipt = suggest_next(report, endpoint=args.endpoint, model=args.model)
+                    _write_private(args.helper_report, json.dumps(receipt, indent=2))
+                    print("\n" + render_suggestion(receipt))
+                    print(f"Helper evidence: {args.helper_report.resolve()}")
                 if report["text_candidates"]:
                     print("\nChoose the field you intend to inspect; run only its command (ordering is not endorsement):")
                     for candidate in report["text_candidates"]:

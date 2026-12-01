@@ -121,7 +121,7 @@ def discover(source: Path, *, text_field=None, join_tokens=False):
     return report
 
 
-def render_discovery(report):
+def render_discovery(report, *, helper_requested=False):
     count = report["records_scanned"]
     lines = [f"First look: {count} records scanned" + (" (sample, not the whole corpus)" if report["sample_limited"] else ""),
              f"{report['malformed_records']} malformed records; {report['duplicate_records']} exact repeated records in this scan."]
@@ -153,5 +153,6 @@ def render_discovery(report):
         lines.append("Inspect malformed/repeated records before splitting; duplicates may cause train/test leakage. "
                      "Nothing has been removed.")
     lines.extend(["", "This scan does not validate annotations, detect all PII, measure model accuracy, or approve training use.",
-                  "Your source is unchanged. No experiment started; no data sent to a model."])
+                  ("Your source is unchanged. No experiment started; optional local aggregate-only helper request follows."
+                   if helper_requested else "Your source is unchanged. No experiment started; no data sent to a model.")])
     return "\n".join(lines)
