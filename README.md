@@ -170,7 +170,11 @@ deterministic findings. Preliminary and final checkpoints remain separate. Known
 binding failures become explicit contract failures; valid local bindings alone do not
 pass the broader rights/container/human contracts. A single experiment does not prove
 cross-detector split reuse, second-workspace adoption or the original training benchmark.
-This explicit command is not yet wired into the workspace execution DAG or reviewer UI.
+The reviewer panel accepts the resulting checkpoint hash and displays recorded
+preliminary/final verdicts, atomic findings, narrative availability and canonical
+snapshot/evidence references. It verifies report bindings but does not attest or
+rerun historical judge execution. This command is not yet automatically invoked
+by the workspace execution DAG.
 
 The default runtime is entirely local: Postgres 16, Apache Airflow, OpenTelemetry, dbt,
 and Streamlit run through Docker Compose. Downloading the four real corpora is optional;

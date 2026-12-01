@@ -391,7 +391,7 @@ def test_forged_policy_measurements_rejected_by_frontier_and_reviewer(experiment
         review_artifact(path, forged)
 
 
-@pytest.mark.parametrize("candidate_view", [False, True])
+@pytest.mark.parametrize("candidate_view", [False, True, "checkpoint"])
 def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch, candidate_view):
     pytest.importorskip("streamlit.testing.v1")
     from streamlit.testing.v1 import AppTest
@@ -401,13 +401,42 @@ def test_streamlit_workspace_panel_renders_evidence(experiment, monkeypatch, can
     if candidate_view:
         from pii_workload.governance_plane.candidates import prepare_candidate
         simulation = prepare_candidate(workspace, store, simulation)
+    if candidate_view == "checkpoint":
+        from agent.workspace_contract_review import review_candidate
+        simulation = review_candidate(workspace, store, simulation)
     monkeypatch.setenv("PII_WORKSPACE_MANIFEST", str(path))
     monkeypatch.setenv("PII_WORKSPACE_REVIEW_ARTIFACT", simulation)
     app = AppTest.from_string("from app.streamlit_app import render_workspace_evidence\nrender_workspace_evidence()").run(timeout=20)
     assert not app.exception
-    assert not app.error
-    assert len(app.dataframe) == (4 if candidate_view else 2)
+    if candidate_view == "checkpoint":
+        assert [error.value for error in app.error] == ["PRD: FAIL"]
+    else:
+        assert not app.error
+    assert len(app.dataframe) == (6 if candidate_view == "checkpoint" else 4 if candidate_view else 2)
     assert "NOT_VERIFIED" in app.warning[0].value
+
+
+@pytest.mark.parametrize("tamper", [None, "release_sha256", "evidence_sha256", "canonical_document_sha256"])
+def test_contract_checkpoint_projection_checks_graph_bindings(experiment, tamper):
+    from agent.workspace_contract_review import review_candidate
+    from app.workspace_review import review_artifact
+    from pii_workload.governance_plane.candidates import prepare_candidate
+    path, workspace, store, dataset, split = experiment
+    evaluation = evaluate_workspace(workspace, store, dataset, split, "regex", "projection", bootstrap=20)
+    candidate = prepare_candidate(workspace, store, simulate_policy(workspace, store, evaluation, "mask_detected_spans"))
+    checkpoint = store.get(review_candidate(workspace, store, candidate))
+    if tamper:
+        report = store.get(checkpoint["reviews"]["prd"])
+        report[tamper] = "0" * 64
+        checkpoint["reviews"]["prd"] = store.put(report)
+        with pytest.raises(ValueError, match="mismatch"):
+            review_artifact(path, store.put(checkpoint))
+    else:
+        report = review_artifact(path, store.put(checkpoint))
+        assert report["contract_execution_attestation"] == "NOT_VERIFIED"
+        assert report["release_certification"] == "NOT_VERIFIED"
+        assert len(report["contract_reviews"]) == 2
+        assert "user@example.com" not in json.dumps(report)
 
 
 def test_real_experiment_assembles_traceable_release_candidate(experiment):

@@ -2021,7 +2021,7 @@ def render_workspace_evidence() -> None:
     if not manifest:
         st.info("Configure PII_WORKSPACE_MANIFEST to review a local workspace's immutable artifacts.")
         return
-    digest = st.text_input("Release candidate, policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
+    digest = st.text_input("Contract checkpoint, release candidate, policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
     if not digest:
         return
     try:
@@ -2030,6 +2030,18 @@ def render_workspace_evidence() -> None:
         st.error(f"Workspace evidence could not be verified: {redact_secrets(error)}")
         return
     st.warning("Release certification: NOT_VERIFIED. This panel cannot approve a dataset.")
+    if "contract_reviews" in report:
+        st.subheader(f"Recorded {report['contract_phase']} contract reviews")
+        st.caption("Historical advisory findings: artifact bindings checked, judge execution not attested or rerun. These are not human approval.")
+        for review in report["contract_reviews"]:
+            label = f"{review['agent'].upper()}: {review['recorded_verdict']}"
+            if review["recorded_verdict"] == "FAIL":
+                st.error(label)
+            else:
+                st.warning(label)
+            st.write("Narrative status", review["narrative_status"])
+            st.write("Canonical document SHA-256", review["canonical_document_sha256"])
+            st.dataframe(review["findings"], use_container_width=True)
     if "release_sha256" in report:
         st.write("Release identity", report["release_sha256"])
         st.write("Review readiness", report["review_readiness"])
