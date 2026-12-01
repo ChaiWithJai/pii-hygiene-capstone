@@ -152,6 +152,12 @@ review the displayed detector/policy choices and bootstrap budget. The confirmat
 binds the exact plan; changed source bytes invalidate it. This is a bounded local
 handoff, not an autonomous research loop or release approval.
 
+Successful `execute` output includes a `report` path. Open that private HTML page
+to compare detector F1/error counts and confidence intervals alongside masking
+tradeoffs, OPEN review tasks and measured execution time. The report links to the
+underlying evidence and distinguishes detector performance from detector-plus-policy
+results. It does not save review decisions or approve a dataset release.
+
 After installing the development dependencies and `pip install -e .`, use:
 
 ```bash

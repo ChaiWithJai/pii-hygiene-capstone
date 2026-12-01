@@ -353,6 +353,15 @@ def test_operator_plan_execution_preserves_evidence_and_separates_approval(exper
         from app.workspace_review import review_artifact
         assert main(["execute", "--workspace", str(path), "--plan", plan, "--approve-plan", plan]) == 0
         output = json.loads(capsys.readouterr().out)
+        from pathlib import Path
+        report_path = Path(output["report"])
+        report_html = report_path.read_text()
+        assert "Your corpus comparison" in report_html
+        assert "Detector F1" in report_html
+        assert "No dataset release approved" in report_html
+        assert "user@example.com" not in report_html
+        from pii_workload.agent_plane.comparison_report import write_comparison_report
+        assert write_comparison_report(workspace, store, output["execution_sha256"])[0] == report_path
         review_ref = output["experiment_review_sha256"]
         review = store.get(review_ref)
         projected = review_artifact(path, review_ref)

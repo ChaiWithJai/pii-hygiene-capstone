@@ -150,16 +150,17 @@ def main(argv: list[str] | None = None) -> int:
                           "execution": "NOT_STARTED"}))
         return 0
     if args.command == "execute":
+        from pii_workload.agent_plane.comparison_report import write_comparison_report
         from pii_workload.agent_plane.execution import execute_plan
-        from pii_workload.governance_plane.experiment_review import execution_review
         if not args.plan or args.approve_plan != args.plan:
             parser.error("execute requires --plan and matching --approve-plan")
         workspace = Workspace.load(args.workspace)
         store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
         digest = execute_plan(workspace, store, args.plan, approved_plan=args.approve_plan)
         status = store.get(digest)["status"]
-        review = store.put(execution_review(workspace, store, digest)) if status == "COMPLETED" else None
+        report, review = write_comparison_report(workspace, store, digest) if status == "COMPLETED" else (None, None)
         print(json.dumps({"execution_sha256": digest, "experiment_review_sha256": review,
+                          "report": str(report) if report else None,
                           "status": status, "release_approval": "NOT_VERIFIED"}))
         return 0 if status == "COMPLETED" else 2
     if args.command == "plan":
