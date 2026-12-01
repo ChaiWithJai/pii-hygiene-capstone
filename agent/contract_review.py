@@ -80,32 +80,36 @@ def _agent_api(agent_name: str):
 
 
 def _extract_opencode_output(stdout: str) -> tuple[str | None, str]:
+    """Accept narrative events only; errors or mixed sessions invalidate partial text."""
     session_id: str | None = None
     texts: list[str] = []
+    invalid = False
     for line in stdout.splitlines():
+        if not line.strip():
+            continue
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
+            invalid = True
             continue
-        serialized = json.dumps(event)
-        if session_id is None:
-            marker = '"sessionID": "'
-            if marker in serialized:
-                session_id = serialized.split(marker, 1)[1].split('"', 1)[0]
+        if not isinstance(event, dict):
+            invalid = True
+            continue
+        event_session = event.get("sessionID", event.get("session_id"))
+        if event_session is not None:
+            if not isinstance(event_session, str) or (session_id is not None and session_id != event_session):
+                invalid = True
             else:
-                marker = '"session_id": "'
-                if marker in serialized:
-                    session_id = serialized.split(marker, 1)[1].split('"', 1)[0]
-        stack: list[Any] = [event]
-        while stack:
-            item = stack.pop()
-            if isinstance(item, dict):
-                if item.get("type") == "text" and isinstance(item.get("text"), str):
-                    texts.append(item["text"])
-                stack.extend(item.values())
-            elif isinstance(item, list):
-                stack.extend(item)
-    return session_id, texts[-1] if texts else ""
+                session_id = event_session
+        if event.get("type") == "error" or event.get("error"):
+            invalid = True
+        if event.get("type") == "text":
+            part = event.get("part", event)
+            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str):
+                texts.append(part["text"])
+            else:
+                invalid = True
+    return session_id, "\n\n".join(texts) if not invalid else ""
 
 
 def run_opencode_review(

@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
+
 from agent.contract_review import _extract_opencode_output, run_opencode_review
 from agent.contract_types import Finding, overall_verdict
 from agent.workload_evidence import canonical_json, sha256_text
@@ -42,6 +44,27 @@ def test_extract_opencode_json_lines():
         ]
     )
     assert _extract_opencode_output(stdout) == ("ses_123", "final evidence review")
+
+
+@pytest.mark.parametrize("bad_event", [
+    {"type": "error", "error": {"message": "provider failure"}},
+    {"type": "text", "sessionID": "other", "text": "another session"},
+    ["invalid event"],
+])
+def test_partial_narrative_cannot_survive_invalid_stream(bad_event):
+    stdout = json.dumps({"type": "text", "sessionID": "one", "text": "partial"}) + "\n" + json.dumps(bad_event)
+    assert _extract_opencode_output(stdout)[1] == ""
+
+
+def test_tool_output_is_not_narrative():
+    stdout = json.dumps({"type": "tool_use", "part": {"type": "text", "text": "untrusted tool output"}})
+    assert _extract_opencode_output(stdout)[1] == ""
+
+
+def test_v2_text_parts_are_joined_in_order():
+    stdout = "\n".join(json.dumps({"type": "text", "sessionID": "one", "part": {"type": "text", "text": text}})
+                       for text in ("first", "second"))
+    assert _extract_opencode_output(stdout) == ("one", "first\n\nsecond")
 
 
 def test_missing_opencode_is_advisory(monkeypatch):

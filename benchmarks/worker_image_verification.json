@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "image_id": "sha256:5e4c0465de0910978cb04783ebaf0deadb067eb8a25a830a79afd80a9a8bbab7",
+  "image_tag": "pii-hygiene-worker:refactor-verification",
+  "dockerfile_commit": "bae8268",
+  "build_context": "working_tree",
+  "clean_checkout": false,
+  "limitations": [
+    "Existing user modification to ingestion/build_batches.py was included in the build context",
+    "Import verification is not a full pipeline execution or original checkpoint benchmark reproduction",
+    "OpenCode binary is not installed in this image; narrative review remains UNAVAILABLE there"
+  ],
+  "checks": {
+    "docker_build": "PASS",
+    "workspace_cli_help": "PASS",
+    "legacy_evaluation_import": "PASS",
+    "legacy_redaction_policy_import": "PASS",
+    "contract_review_import": "PASS",
+    "canonical_documents_and_agent_profiles_present": "PASS"
+  }
+}
