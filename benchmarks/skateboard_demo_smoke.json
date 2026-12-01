@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "command": "pii-data-agent demo --directory NEW_DIRECTORY",
+  "installation": "wheel in isolated uv environment outside checkout",
+  "validated_documents": 100,
+  "quarantined_records": 1,
+  "experiments": 4,
+  "open_review_tasks": 10,
+  "elapsed_seconds_to_report": 0.0956775499998912,
+  "timing_scope": "local execution through HTML generation; excludes installation and human review",
+  "execution_sha256": "5b0b1bb133e6028acfb6e4a72ef7769320c18b7e79117b7960771feb66311336",
+  "experiment_review_sha256": "ee1fc7b4720a19d34ec9b31f7f6862f390707665350690cf03be1c05c12c02c0",
+  "supervised_helper": "skateboard_onboarding_audit (read-only; parent implemented changes)",
+  "review_skill": "https://github.com/GoogleCloudPlatform/data-agent-kit-plugin/blob/main/skills/ml-best-practices/SKILL.md",
+  "applied_review": ["Expose measured missingness and quarantine rationale", "Display existing bootstrap intervals and error counts", "Explain narrow fixture conclusions and unperformed ML checks"],
+  "release_approval": "NOT_VERIFIED",
+  "original_benchmark": "NOT_REPRODUCED",
+  "limits": "Synthetic fixed workload; deterministic baselines, not pretrained models. Real-corpus initialization and runtime preparation-helper integration remain unfinished. Test data not scored; no fitted preprocessing."
+}

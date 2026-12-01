@@ -5,6 +5,7 @@ import hashlib
 from pii_workload.data_plane.artifacts import ArtifactStore
 from pii_workload.governance_plane.candidates import inspect_candidate
 from pii_workload.governance_plane.evidence_graph import inspect_artifact
+from pii_workload.governance_plane.experiment_review import execution_review
 from pii_workload.workspace.manifest import Workspace, scoped_path
 
 
@@ -15,6 +16,20 @@ def review_artifact(manifest_path, artifact_sha256):
         raise ValueError("workspace artifact store is absent")
     store = ArtifactStore(root)
     artifact = store.get(artifact_sha256)
+    if isinstance(artifact, dict) and artifact.get("kind") == "experiment_review":
+        expected = execution_review(workspace, store, artifact["execution_sha256"])
+        if artifact != expected:
+            raise ValueError("experiment review differs from measured comparison")
+        report = inspect_artifact(workspace, store, artifact["frontier_sha256"])
+        report.update({"experiment_review_sha256": artifact_sha256,
+                       "review_tasks": artifact["review_tasks"],
+                       "execution_profile": store.get(artifact["execution_sha256"]).get("attempt_profile"),
+                       "review_scope": artifact["scope"]})
+        report["evidence_links"].extend(
+            {"kind": kind, "sha256": digest, "local_path": str(store.path(digest))}
+            for kind, digest in (("experiment_review", artifact_sha256),
+                                 ("execution", artifact["execution_sha256"])))
+        return report
     if isinstance(artifact, dict) and artifact.get("kind") == "workspace_contract_checkpoint":
         report = inspect_candidate(workspace, store, artifact["candidate_sha256"])
         if artifact.get("release_sha256") != report["release_sha256"] or artifact.get("phase") not in ("preliminary", "final"):

@@ -2021,7 +2021,7 @@ def render_workspace_evidence() -> None:
     if not manifest:
         st.info("Configure PII_WORKSPACE_MANIFEST to review a local workspace's immutable artifacts.")
         return
-    digest = st.text_input("Contract checkpoint, release candidate, policy simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
+    digest = st.text_input("Experiment review, contract checkpoint, release candidate, simulation or frontier SHA-256", value=os.getenv("PII_WORKSPACE_REVIEW_ARTIFACT", ""))
     if not digest:
         return
     try:
@@ -2030,6 +2030,15 @@ def render_workspace_evidence() -> None:
         st.error(f"Workspace evidence could not be verified: {redact_secrets(error)}")
         return
     st.warning("Release certification: NOT_VERIFIED. This panel cannot approve a dataset.")
+    if "experiment_review_sha256" in report:
+        st.subheader("Exploratory comparison: review tasks")
+        st.caption(report["review_scope"])
+        st.dataframe(report["review_tasks"], use_container_width=True)
+        st.caption("Stable task IDs identify unresolved obligations; these immutable OPEN tasks are not human dispositions.")
+        profile = report.get("execution_profile")
+        if profile:
+            st.caption(profile["scope"])
+            st.dataframe(profile["stages"], use_container_width=True)
     if "contract_reviews" in report:
         st.subheader(f"Recorded {report['contract_phase']} contract reviews")
         st.caption("Historical advisory findings: artifact bindings checked, judge execution not attested or rerun. These are not human approval.")

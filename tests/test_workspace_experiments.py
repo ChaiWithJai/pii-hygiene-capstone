@@ -152,11 +152,11 @@ def test_untrusted_plan_rejects_unbounded_actions(experiment, mutation):
 
 
 @pytest.mark.parametrize("fail_second", [False, True])
-def test_operator_plan_execution_preserves_evidence_and_separates_approval(experiment, monkeypatch, fail_second):
+def test_operator_plan_execution_preserves_evidence_and_separates_approval(experiment, monkeypatch, fail_second, capsys):
     from pii_workload.agent_plane import execution
     from pii_workload.agent_plane.plans import prepare_plan
     from pii_workload.data_plane.profiling import profile_corpus
-    _, workspace, store, dataset, split = experiment
+    path, workspace, store, dataset, split = experiment
     profile = profile_corpus(workspace, store)
     proposal = {"rationale": "Compare masking cost", "experiments": [
         {"detector": "regex", "policy": policy, "bootstrap": 20}
@@ -179,6 +179,21 @@ def test_operator_plan_execution_preserves_evidence_and_separates_approval(exper
     assert result["operator_identity"] == "NOT_VERIFIED"
     assert "sensitive exception value" not in json.dumps(result)
     assert result["elapsed_seconds"] >= 0
+    profile = result["attempt_profile"]
+    stages = profile["stages"]
+    assert stages[0]["stage"] == "plan_revalidation"
+    assert profile["elapsed_seconds"] >= sum(s["elapsed_seconds"] for s in stages)
+    assert profile["cpu_seconds"] >= 0
+    assert profile["peak_ram_bytes"] is None
+    assert all(s["cpu_seconds"] >= 0 and s["elapsed_seconds"] >= 0 for s in stages)
+    assert len([s for s in stages if s["stage"].endswith("_evaluation")]) == 1
+    if fail_second:
+        assert stages[-1]["stage"] == "experiment_1_simulation"
+        assert stages[-1]["status"] == "FAILED"
+        assert "frontier" not in [s["stage"] for s in stages]
+    else:
+        assert stages[-1]["stage"] == "frontier"
+        assert all(s["status"] == "COMPLETED" for s in stages)
     if not fail_second:
         evaluated = store.get(result["results"][0]["evaluation_sha256"])
         assert evaluated["scored_partition"] == "validation"
@@ -190,6 +205,26 @@ def test_operator_plan_execution_preserves_evidence_and_separates_approval(exper
         assert store.get(result["privacy_utility_frontier_sha256"])["kind"] == "privacy_utility_frontier"
         retry = store.get(execution.execute_plan(workspace, store, plan, approved_plan=plan))
         assert retry["results"] == result["results"]
+        from app.workspace_review import review_artifact
+        assert main(["execute", "--workspace", str(path), "--plan", plan, "--approve-plan", plan]) == 0
+        output = json.loads(capsys.readouterr().out)
+        review_ref = output["experiment_review_sha256"]
+        review = store.get(review_ref)
+        projected = review_artifact(path, review_ref)
+        reasons = {task["reason"] for task in review["review_tasks"]}
+        assert "UTILITY_PROXY_THRESHOLD_EXCEEDED" in reasons
+        assert "ANNOTATION_COMPLETENESS_UNVERIFIED" in reasons
+        assert "DOWNSTREAM_TRAINING_UTILITY_UNVERIFIED" in reasons
+        assert all(task["status"] == "OPEN" for task in projected["review_tasks"])
+        assert projected["execution_profile"]["stages"]
+        assert "user@example.com" not in json.dumps(projected)
+        review["review_tasks"][0]["status"] = "APPROVED"
+        with pytest.raises(ValueError, match="differs"):
+            review_artifact(path, store.put(review))
+    else:
+        from pii_workload.governance_plane.experiment_review import execution_review
+        with pytest.raises(ValueError, match="completed"):
+            execution_review(workspace, store, store.put(result))
 
 
 def test_exploratory_results_cannot_mix_with_test_or_form_release_candidate(experiment):

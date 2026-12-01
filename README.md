@@ -17,6 +17,33 @@ same-input privacy–utility-proxy frontier. Agent-led experiment planning and
 human-approved release certification are not yet a complete workspace workflow.
 The existing PostgreSQL/Airflow path remains available.
 
+## First useful run — no services or model downloads
+
+Requires Python 3.12 or newer. From this checkout:
+
+```bash
+python -m pip install .
+pii-data-agent demo --directory my-first-project
+```
+
+Open `my-first-project/review.html`. This single command creates a synthetic
+workspace, profiles 101 records, quarantines one deliberately malformed annotation,
+freezes splits, compares two deterministic baselines and two masking policies on
+validation data, and creates persistent OPEN review tasks. It uses no Docker,
+database, credentials, model downloads or runtime network access. Installation may
+download Python dependencies. Existing directories are never overwritten.
+
+The report shows measured missingness, error counts, bootstrap intervals, policy
+tradeoffs, scoped timings and links to the evidence. `run.json` records artifact
+identities and measured time to the report. This is an onboarding demonstration,
+not the original checkpoint benchmark, a production model comparison, or approval
+to release a dataset. Running `demo` authorizes only this fixed synthetic workload;
+real-corpus experiments still require an explicitly confirmed plan.
+
+For your own corpus, use the explicit workspace flow below. A guided real-corpus
+initializer and preparation helper remain unfinished; do not treat the demo as
+automatic annotation or safe preprocessing of arbitrary data.
+
 ## Workspace evaluation
 
 After installing the development dependencies and `pip install -e .`, use:
@@ -107,6 +134,11 @@ attempt timings and failure status. Retries preserve content-addressed results b
 create separate timing records; they may recompute work. Confirmation is a local
 operator action, not authenticated dataset approval. Current limits bound counts,
 not wall-clock runtime or whole-system memory; this is not a process sandbox.
+Completed executions now also return `experiment_review_sha256`: a verified
+validation comparison with stable-ID OPEN tasks for annotation/utility uncertainty
+and exceeded risk thresholds. Paste that hash into the workspace reviewer panel.
+Failure-stage elapsed and current-process CPU timings are recorded; RAM remains
+unknown. Plan-revalidation failures still raise before a durable execution receipt.
 Exploratory plans score only the frozen validation partition. Predictions,
 simulations and frontiers carry an explicit partition; validation and test results
 cannot be combined into one frontier. The separate `evaluate` command scores the
