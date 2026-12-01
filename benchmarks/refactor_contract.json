@@ -29,18 +29,21 @@
     "caveat": "Published figures are targets, not reproduced results. Referenced /tmp predictions and trained heads were absent. Test fixtures and scale-row counts cannot prove this benchmark."
   },
   "model_workers": {
-    "planner": "opencode/deepseek-v4.1-flash-free",
+    "hall_monitor": "opencode/deepseek-v4.1-flash-free",
+    "hall_monitor_status": "LAST_ATTEMPT_RATE_LIMITED_RESET_TIME_UNVERIFIED",
     "executor": {
       "repo": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
       "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
       "file": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
-      "status": "PENDING_DOWNLOAD_AND_SMOKE_TEST"
+      "status": "LOCAL_INFERENCE_VERIFIED_PARENT_CORRECTIONS_REQUIRED",
+      "evidence": "benchmarks/initializer_model_feedback.json"
     },
     "decision": {
       "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
       "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
       "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
-      "status": "PENDING_DOWNLOAD_AND_SMOKE_TEST"
+      "status": "LOCAL_BOUNDED_DECISION_VERIFIED",
+      "evidence": "benchmarks/initializer_model_feedback.json"
     }
   },
   "acceptance": [

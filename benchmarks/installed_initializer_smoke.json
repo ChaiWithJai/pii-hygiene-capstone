@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "code_sha": "452b9a9",
+  "build": "uv build --wheel --out-dir /tmp/pii-initializer-wheel",
+  "execution": "uv run --isolated --no-project --with built-wheel pii-data-agent init",
+  "working_directory": "/tmp",
+  "input": "Two synthetic JSONL records; one intentionally lacks annotations",
+  "source_sha256": "9a8240ca44631984963e69e0c6a6d8705f4bd7dfcecd77a4f5bd4cfc0ec249a8",
+  "preparation_sha256": "b3ba3a1cdc3e713fb7da324e9aef26d3d58da8a17db2a329251fe43af71adbc1",
+  "status": "PREPARED",
+  "experiment_execution": "NOT_STARTED",
+  "release_approval": "NOT_VERIFIED",
+  "measurement": {
+    "tool": "/usr/bin/time",
+    "wall_seconds": 0.26,
+    "user_seconds": 1.41,
+    "system_seconds": 0.06,
+    "max_rss_kib": 52308,
+    "scope": "uv invocation including cached isolated installation and initializer; not wheel build, cold dependency downloads, experiments or human review",
+    "comparability": "NOT_COMPARABLE_TO_ORIGINAL_BENCHMARK"
+  },
+  "original_benchmark_recheck": {
+    "scope": "Exact artifact paths documented in ml/PII_STRATEGY.md, not an exhaustive backup search",
+    "missing": [
+      "/tmp/opencode/pii-holdout/predictions.jsonl",
+      "/tmp/opencode/pii-all-corrected-lora/head.pt",
+      "/tmp/opencode/pii-raw-label-lora/head.pt",
+      "/tmp/opencode/pii-per-dataset-lora/head.pt",
+      "/tmp/opencode/pii-holdout/arbitrage_final.json"
+    ],
+    "reproduced": false
+  }
+}
