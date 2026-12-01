@@ -40,8 +40,11 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["demo", "prepare", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
-    parser.add_argument("--directory", type=Path, help="New directory for the offline synthetic demo")
+    parser.add_argument("command", choices=["init", "demo", "prepare", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("--directory", type=Path, help="New directory for init or demo")
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
+    parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -58,6 +61,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.command == "init":
+        from pii_workload.workspace.initialize import initialize_workspace
+        if not all((args.directory, args.source, args.format, args.contract)):
+            parser.error("init requires --directory, --source, --format and --contract")
+        result = initialize_workspace(args.directory, args.source, json.loads(args.contract.read_text()),
+                                      source_format=args.format)
+        print(f"Workspace ready: {result['workspace']}\nPreparation report: {result['report']}")
+        print("Original source preserved. No experiments started; release approval NOT_VERIFIED.")
+        return 0
     if args.command == "demo":
         from pii_workload.workspace.demo import run_demo
         if not args.directory:

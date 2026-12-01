@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "task": "Private verified source copy for explicit-contract workspace initialization",
+  "decision": {
+    "model": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+    "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+    "response_id": "chatcmpl-dkk0u90u4GkaVRAtMdc2nFKknU6Bl9RZ",
+    "finish_reason": "stop",
+    "output": "Choose A. The caveat is that a detailed user contract can add friction and delay onboarding.",
+    "judgment": "Accepted explicit decisions; interactive onboarding remains a known gap. The prompt provided a constrained choice, not an independent architecture audit."
+  },
+  "implementation_attempt": {
+    "model": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+    "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+    "response_id": "chatcmpl-UtDnyZJA4pnRR5isW1zKY6BZINhle6ov",
+    "finish_reason": "stop",
+    "judgment": "REQUIRES_CORRECTION",
+    "defects": [
+      "exists() followed by open(wb) is not exclusive creation and permits overwrite races",
+      "chmod after copying creates a period before permissions are restricted",
+      "source symlink check was not enforced at open time"
+    ],
+    "parent_corrections": [
+      "O_CREAT|O_EXCL with mode 0600 at creation",
+      "O_NOFOLLOW and fstat regular-file validation on opened source",
+      "fsync and source/copy content-hash checks",
+      "Reject symlink/existing destinations in regression tests"
+    ]
+  },
+  "runtime_fingerprint": "b1-adfffbe",
+  "distillation_followup": {
+    "response_id": "chatcmpl-ReXBwv0RvMde4HzPcEz8ZY23lyItdI8L",
+    "finish_reason": "stop",
+    "output": "fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)",
+    "assessment": "Corrected syscall after explicit feedback; not an independent retest of the whole function."
+  },
+  "distilled_rule": "Never use exists-then-write for no-overwrite contracts. Enforce exclusivity and permissions in the creation syscall. Treat generated code as a proposal until independently tested.",
+  "attribution": "Models advised; parent implemented and tested the final initializer. This is a feedback record, not weight training or evidence of a model quality improvement."
+}

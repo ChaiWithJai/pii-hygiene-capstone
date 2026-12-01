@@ -40,9 +40,31 @@ not the original checkpoint benchmark, a production model comparison, or approva
 to release a dataset. Running `demo` authorizes only this fixed synthetic workload;
 real-corpus experiments still require an explicitly confirmed plan.
 
-For your own corpus, use the explicit workspace flow below. A guided real-corpus
-initializer remains unfinished; do not treat the demo as
-automatic annotation or safe preprocessing of arbitrary data.
+For your own corpus, initialize from explicit decisions without manually calculating
+hashes or registry entries:
+
+```bash
+pii-data-agent init --source corpus.jsonl --format jsonl \
+  --contract decisions.json --directory my-corpus
+```
+
+`decisions.json` contains exactly `workspace_id`, `intended_use`, `rights`,
+`fields` (mapping `id`, `text`, `spans` to source column names), `taxonomy`
+(label-to-description mapping), and `risk` (the three numeric thresholds
+`max_leakage_rate`, `max_utility_loss`, `max_quarantine_rate`, each from 0 to 1).
+These are your decisions, not inferred defaults. Rights are declarations, not
+verified permission. JSONL and CSV work with the base install; Parquet requires
+the connector's optional dependencies. Interactive decision gathering is not yet
+implemented.
+
+The command creates a new private directory, copies source bytes, verifies hashes,
+and writes `workspace.json`, `preparation.txt`, `initialization.json` and immutable
+profile evidence. Read `preparation.txt` first. Missing annotations remain missing;
+no records are repaired or removed, no split is selected, and no experiment starts.
+Existing destinations and source symlinks are rejected. If initialization fails
+after copying begins, the incomplete directory is retained for inspection and no
+successful initialization receipt is written; retry with a new directory.
+This is not automatic annotation or a declaration that arbitrary data is safe.
 
 For an existing workspace, `pii-data-agent prepare --workspace workspace.json`
 provides a readable preparation checklist and saves immutable, source-cited JSON
