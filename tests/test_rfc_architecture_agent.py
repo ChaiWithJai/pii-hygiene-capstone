@@ -137,6 +137,20 @@ def test_zero_measurements_are_verified_but_partial_duration_is_unknown():
     assert partial["measured_stage_seconds"] is None
 
 
+def test_telemetry_rejects_numeric_subclasses():
+    from pii_workload.runtime.evidence_metrics import valid_measurement
+
+    class CustomInt(int):
+        pass
+
+    class CustomFloat(float):
+        pass
+
+    assert not valid_measurement(CustomInt(1))
+    assert not valid_measurement(CustomFloat(1.5))
+    assert valid_measurement(1) and valid_measurement(1.5)
+
+
 def test_review_verdict_uses_worst_result_and_is_structured() -> None:
     evidence = _complete_evidence()
     evidence["artifacts"] = {"durable": False, "temporary_only": True}
