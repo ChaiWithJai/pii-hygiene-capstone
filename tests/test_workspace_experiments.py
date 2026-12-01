@@ -151,6 +151,42 @@ def test_untrusted_plan_rejects_unbounded_actions(experiment, mutation):
         prepare_plan(workspace, store, "0" * 64, dataset, split, proposal)
 
 
+@pytest.mark.parametrize("fail_second", [False, True])
+def test_operator_plan_execution_preserves_evidence_and_separates_approval(experiment, monkeypatch, fail_second):
+    from pii_workload.agent_plane import execution
+    from pii_workload.agent_plane.plans import prepare_plan
+    from pii_workload.data_plane.profiling import profile_corpus
+    _, workspace, store, dataset, split = experiment
+    profile = profile_corpus(workspace, store)
+    proposal = {"rationale": "Compare masking cost", "experiments": [
+        {"detector": "regex", "policy": policy, "bootstrap": 20}
+        for policy in ("mask_detected_spans", "mask_flagged_document")]}
+    plan = prepare_plan(workspace, store, profile, dataset, split, proposal)
+    with pytest.raises(ValueError, match="exact plan"):
+        execution.execute_plan(workspace, store, plan, approved_plan="wrong")
+    original = execution.simulate_policy
+
+    def simulate(*args):
+        if fail_second and args[-1] == "mask_flagged_document":
+            raise RuntimeError("sensitive exception value")
+        return original(*args)
+
+    monkeypatch.setattr(execution, "simulate_policy", simulate)
+    result = store.get(execution.execute_plan(workspace, store, plan, approved_plan=plan))
+    assert result["status"] == ("FAILED" if fail_second else "COMPLETED")
+    assert len(result["results"]) == (1 if fail_second else 2)
+    assert result["release_approval"] == "NOT_VERIFIED"
+    assert result["operator_identity"] == "NOT_VERIFIED"
+    assert "sensitive exception value" not in json.dumps(result)
+    assert result["elapsed_seconds"] >= 0
+    if not fail_second:
+        assert result["results"][0]["evaluation_sha256"] == result["results"][1]["evaluation_sha256"]
+        assert result["timings"][1]["evaluation_reused_within_attempt"]
+        assert store.get(result["privacy_utility_frontier_sha256"])["kind"] == "privacy_utility_frontier"
+        retry = store.get(execution.execute_plan(workspace, store, plan, approved_plan=plan))
+        assert retry["results"] == result["results"]
+
+
 def test_two_detectors_use_identical_frozen_test_inputs(experiment):
     _, workspace, store, dataset, split = experiment
     reports = [store.get(evaluate_workspace(workspace, store, dataset, split, detector, detector, bootstrap=20))

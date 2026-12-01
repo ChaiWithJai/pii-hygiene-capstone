@@ -87,7 +87,16 @@ are accepted, with at most eight distinct detector/policy pairs and 10,000 test
 documents. Source profile measurements are recomputed and split membership is
 verified. The plan remains `AWAITING_OPERATOR_EXECUTION`; this command does not
 execute model-supplied code, experiments, or approvals. Automated proposal generation
-and an explicitly approved executor are still separate integration work.
+remains separate integration work.
+
+To explicitly execute a reviewed plan locally, use `pii-data-agent execute
+--workspace workspace.json --plan PLAN_HASH --approve-plan PLAN_HASH`.
+The executor revalidates the full plan before any evaluation, reuses a detector
+evaluation across policy alternatives, and persists result references, a frontier,
+attempt timings and failure status. Retries preserve content-addressed results but
+create separate timing records; they may recompute work. Confirmation is a local
+operator action, not authenticated dataset approval. Current limits bound counts,
+not wall-clock runtime or whole-system memory; this is not a process sandbox.
 
 The Streamlit **Workspace release evidence** tab reads a configured local manifest
 (`PII_WORKSPACE_MANIFEST`) and a release-candidate, simulation or frontier hash

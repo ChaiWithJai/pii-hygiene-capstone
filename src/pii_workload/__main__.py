@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "profile", "plan", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["validate", "profile", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -52,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--simulation", action="append")
     parser.add_argument("--profile")
     parser.add_argument("--proposal", type=Path)
+    parser.add_argument("--plan")
+    parser.add_argument("--approve-plan")
     args = parser.parse_args(argv)
     if args.command == "detectors":
         from pii_workload.data_plane.experiments import builtin_detectors
@@ -63,6 +65,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "execute":
+        from pii_workload.agent_plane.execution import execute_plan
+        if not args.plan or args.approve_plan != args.plan:
+            parser.error("execute requires --plan and matching --approve-plan")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = execute_plan(workspace, store, args.plan, approved_plan=args.approve_plan)
+        status = store.get(digest)["status"]
+        print(json.dumps({"execution_sha256": digest, "status": status, "release_approval": "NOT_VERIFIED"}))
+        return 0 if status == "COMPLETED" else 2
     if args.command == "plan":
         from pii_workload.agent_plane.plans import prepare_plan
         if not all((args.profile, args.proposal, args.dataset_release, args.split_manifest)):
