@@ -47,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--directory", type=Path, help="New directory for init or demo")
     parser.add_argument("--source", type=Path)
     parser.add_argument("--text-field", help="Confirm a source field for a private local review sample")
+    parser.add_argument("--preview", action="store_true",
+                        help="With prepare --source, create a private sample and run local regex/span masking; no accuracy measurement")
     parser.add_argument("--format", choices=["jsonl", "csv", "parquet"])
     parser.add_argument("--contract", type=Path, help="Explicit corpus decisions for init, as JSON")
     parser.add_argument("--workspace", type=Path)
@@ -65,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     args = parser.parse_args(argv)
+    if args.preview and not (args.command == "prepare" and args.source and args.text_field and args.directory):
+        parser.error("--preview requires prepare --source, --text-field and --directory")
     if args.command == "preview":
         from pii_workload.agent_plane.preview import preview_sample
         if not all((args.sample, args.directory, args.detector, args.policy)):
@@ -96,13 +100,19 @@ def main(argv: list[str] | None = None) -> int:
                 from pii_workload.agent_plane.sample_review import prepare_sample
                 path = prepare_sample(args.source, args.text_field, args.directory)
                 print(f"Open your private review sample: {path}\nContains raw text; do not publish this folder. No labels created.")
+                if args.preview:
+                    from pii_workload.agent_plane.preview import preview_sample
+                    preview_path = preview_sample(args.directory / "sample.json", args.directory / "regex-preview",
+                                                  "regex", "mask_detected_spans")
+                    print(f"Inspect your private masking preview: {preview_path}\n"
+                          "Local regex detector with span masking. Accuracy NOT_MEASURED; review remaining sensitive text.")
             else:
                 report = discover(args.source)
                 print(render_discovery(report))
                 if report["text_candidates"]:
                     print("\nIf the leading field is correct, create a private review sample with:\n" + shlex.join([
                         "pii-data-agent", "prepare", "--source", str(args.source.resolve()),
-                        "--text-field", report["text_candidates"][0], "--directory", "corpus-review"]))
+                        "--text-field", report["text_candidates"][0], "--directory", "corpus-review", "--preview"]))
         except (OSError, ValueError, UnicodeError, csv.Error) as error:
             parser.exit(2, f"Could not prepare this source: {error}\n")
         return 0

@@ -24,8 +24,9 @@ source.write_text('body\n"Contact synthetic@example.com about delivery."\n"My na
 before = hashlib.sha256(source.read_bytes()).hexdigest()
 first = run("discovery", ["prepare", "--source", str(source)])
 suggested = next(line for line in first.splitlines() if line.startswith("pii-data-agent prepare"))
-run("sample", shlex.split(suggested)[1:])
+run("sample_and_first_preview", shlex.split(suggested)[1:])
 sample = root / "corpus-review/sample.json"
+assert (root / "corpus-review/regex-preview/review.html").exists()
 notes = root / "annotations"
 run("annotation_save", ["annotate", "--sample", str(sample), "--directory", str(notes)], "uncertain\nq\n")
 resume = run("annotation_resume", ["annotate", "--sample", str(sample), "--directory", str(notes)], "q\n")

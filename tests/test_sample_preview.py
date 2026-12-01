@@ -29,6 +29,31 @@ def test_csv_first_action_runs_preview_without_annotation(tmp_path):
     assert source.read_bytes() == original
 
 
+def test_prepare_preview_combines_confirmed_sample_and_masking(tmp_path, capsys):
+    source = tmp_path / "corpus.csv"
+    source.write_text('body\n"Contact sam@example.com"\n')
+    original = source.read_bytes()
+    target = tmp_path / "review"
+    args = ["prepare", "--source", str(source), "--text-field", "body", "--directory", str(target), "--preview"]
+    assert main(args) == 0
+    assert (target / "regex-preview/review.html").exists()
+    assert "Accuracy NOT_MEASURED" in capsys.readouterr().out
+    assert source.read_bytes() == original
+    with pytest.raises(SystemExit) as error:
+        main(args)
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("args", [
+    ["prepare", "--source", "missing.csv", "--preview"],
+    ["demo", "--directory", "unused", "--preview"],
+])
+def test_prepare_preview_requires_explicit_source_field_and_destination(args):
+    with pytest.raises(SystemExit) as error:
+        main(args)
+    assert error.value.code == 2
+
+
 @pytest.mark.parametrize("detector", ["regex", "contextual"])
 @pytest.mark.parametrize("policy", ["mask_detected_spans", "mask_flagged_document"])
 def test_inspection_to_bounded_preview_without_labels(tmp_path, monkeypatch, detector, policy):

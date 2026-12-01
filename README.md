@@ -41,16 +41,21 @@ The first-look output suggests a ready-to-copy command after you confirm the tex
 field, for example:
 
 ```bash
-pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review
+pii-data-agent prepare --source conversations.csv --text-field conversation_body --directory corpus-review --preview
 ```
 
-Open `corpus-review/review.html` to inspect up to 12 distinct examples spread across
+Open `corpus-review/regex-preview/review.html` to see original versus masked text.
+The opt-in `--preview` runs the fixed local regex detector and span masking immediately;
+no annotations or model download are needed. Omit it to inspect the sample without
+running a detector. No accuracy or release-safety claim is made.
+
+`corpus-review/review.html` contains up to 12 distinct examples spread across
 observed text lengths. This explicitly creates a local copy of raw text: keep the
 folder private. Files have owner-only permissions; existing directories are not
 overwritten. The sample is not random or representative and must not be used as
 an evaluation set. The page does not save decisions or invent labels.
 
-Next, see what a baseline actually detects and masks. No labels are needed:
+If you omitted `--preview`, run that same baseline separately. No labels are needed:
 
 ```bash
 pii-data-agent preview --sample corpus-review/sample.json --detector regex \
