@@ -1,5 +1,6 @@
 import hashlib
 import html
+import io
 import json
 import re
 import shlex
@@ -13,7 +14,7 @@ from pii_workload.agent_plane.preview import preview_sample
 from pii_workload.agent_plane.sample_review import prepare_sample
 
 
-def test_preview_followup_compares_same_sample_and_policy(tmp_path):
+def test_preview_followup_compares_same_sample_and_policy(tmp_path, monkeypatch):
     source = tmp_path / "corpus.jsonl"
     source.write_text('\n'.join(json.dumps({"body": text}) for text in
                                ["Email sam@example.com", "My name is Rowan Example <script>"]))
@@ -35,6 +36,12 @@ def test_preview_followup_compares_same_sample_and_policy(tmp_path):
     assert page.index("Example 2:") < page.index("Example 1:")
     assert "&lt;script&gt;" in page and "<script>" not in page
     assert source.read_bytes() == original and first.read_bytes() == prior
+    annotation_command = next(html.unescape(block) for block in re.findall(r"<pre>(.*?)</pre>", page, re.S)
+                              if "pii-data-agent annotate" in block)
+    monkeypatch.setattr("sys.stdin", io.StringIO("uncertain\nuncertain\n"))
+    assert main(shlex.split(annotation_command)[1:]) == 0
+    history = sample.parent / "annotations"
+    assert list(history.glob("revision-*.json"))
     with pytest.raises(SystemExit):
         main(shlex.split(command)[1:])  # never overwrite a comparison
 
@@ -69,6 +76,7 @@ def test_comparison_pins_drafts_and_preserves_unknown(tmp_path):
     assert row["annotation_draft"] == row["comparison"]["result"]["annotation_draft"]
     assert row["annotation_draft"]["status"] == "UNCERTAIN"
     assert before == {p.name: p.read_bytes() for p in history.iterdir()}
+    assert html.escape(str(history.resolve())) in page.read_text()
     with pytest.raises(ValueError, match="Annotation revision changed"):
         preview_sample(sample, tmp_path / "bad", "regex", "mask_detected_spans",
                        annotations=history, compare=True, annotation_sha256="wrong")

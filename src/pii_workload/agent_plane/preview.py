@@ -138,6 +138,9 @@ def preview_sample(sample_path, directory, detector_id, policy_id, *, annotation
     else:
         next_action = ('<p>Compare the other baseline on these exact examples with the same policy:</p><pre>'
                        + html.escape(shlex.join(command)) + '</pre>')
+    annotation_command = shlex.join([
+        "pii-data-agent", "annotate", "--sample", str(sample_path.resolve()),
+        "--directory", str(annotations.resolve() if annotations is not None else sample_path.resolve().parent / "annotations")])
     page = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'">'
@@ -152,7 +155,9 @@ def preview_sample(sample_path, directory, detector_id, policy_id, *, annotation
             + ('Saved annotation drafts are shown for inspection only; no F1 or corpus recall is computed.</p>' if drafts is not None
                else 'Prior annotation drafts are not compared by this preview.</p>')
             + comparison_intro + ''.join(card for _, card in sorted(cards, key=lambda item: not item[0]))
-            + '<h2>Next decision</h2>' + next_action + '<p>Annotate genuinely sensitive misses in your annotation session. '
+            + '<h2>Next decision</h2>' + next_action
+            + '<p>Mark sensitive text you think a detector missed. This starts or resumes private annotation drafts; '
+            'unmarked text remains unknown, not safe.</p><pre>' + html.escape(annotation_command) + '</pre><p>'
             'Do not label useful, unnecessarily masked text as sensitive; the current annotation UI does not save unwanted-masking observations. '
             'Use a representative, independently annotated, frozen split for performance claims—not these examples.</p></body></html>')
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
