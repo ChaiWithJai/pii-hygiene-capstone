@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "run_id": "unified_after_20261201_01",
+  "batch_id": "refactor_after_20261201",
+  "eval_run_id": "eval_unified_after_20261201_01",
+  "command_exit_code": 0,
+  "jtbd_status": "INCOMPLETE",
+  "frozen_effective_build": true,
+  "effective_build": {
+    "code_sha": "de905e1a4e021570cca6cd89b2d4a71968a1b6b5",
+    "dirty": true,
+    "plan_sha256": "90c8637f54658f7dac9628ed1bf4a3336619e2d0390a5aea831ff94a020f9b4e",
+    "working_changes_sha256": "a90a031231b70f2136bf5f9f628fe533bb242218cb7a60a729ea693b12311a72"
+  },
+  "stages": [
+    {
+      "stage": "prepare",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 0.06309986300038872
+    },
+    {
+      "stage": "ingest",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 39.28660221100108
+    },
+    {
+      "stage": "generate_documents",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 3.6972149840003112
+    },
+    {
+      "stage": "ocr",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 38.24255390399958
+    },
+    {
+      "stage": "load",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 1.6239117040004203
+    },
+    {
+      "stage": "dbt_run",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 186.26233809699988
+    },
+    {
+      "stage": "dbt_test",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 17.56413410999994
+    },
+    {
+      "stage": "ml_evaluation",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 12.194753709998622
+    },
+    {
+      "stage": "preliminary_review",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 1.2774321569995664
+    },
+    {
+      "stage": "triage",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 0.35427897900081007
+    },
+    {
+      "stage": "summary",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 1.3981553069988877
+    },
+    {
+      "stage": "final_review",
+      "status": "SUCCEEDED",
+      "elapsed_seconds": 1.3241398709997156
+    }
+  ],
+  "build": {
+    "git_sha": "de905e1a4e021570cca6cd89b2d4a71968a1b6b5",
+    "prd_sha256": "7441186b9d9d1844f49ff0621ec865535839f0a25e20b1f54a09cc830c4b77d3",
+    "rfc_sha256": "4cdd2339e3f3dac8713f65d0baf2514c94ccdcb4652428348d8bb7ebabd453e3",
+    "warehouse_runtime": "postgresql",
+    "verified_deployments": [
+      "postgresql"
+    ]
+  },
+  "data_quality": {
+    "dbt_status": "PASS",
+    "tests_passed": 43,
+    "tests_failed": 0,
+    "failure_detail": {
+      "reason": "verified_test_results",
+      "status": "PASS",
+      "tests_failed": 0,
+      "tests_passed": 43,
+      "artifact_path": "/opt/pii/data/evidence/workload_runs/unified_after_20261201_01/dbt-test/b7e1e0c6a9a843329789d0030f48e967/run_results.json",
+      "invocation_id": "dde37e61-3ed7-4113-b91a-425851c9bb8c"
+    },
+    "validated_documents": 9925,
+    "document_rows": 9925,
+    "validated_spans": 113796,
+    "quarantined": 75,
+    "quarantine_leaks": 0,
+    "source_datasets": [
+      {
+        "name": "ai4privacy/pii-masking-openpii-1.5m",
+        "format": "JSONL",
+        "documents": 2000
+      },
+      {
+        "name": "mks-logic/SPY",
+        "format": "JSONL",
+        "documents": 4000
+      },
+      {
+        "name": "nvidia/Nemotron-PII",
+        "format": "PARQUET",
+        "documents": 2000
+      },
+      {
+        "name": "synthetic-fixture/pii-scope-csv",
+        "format": "CSV",
+        "documents": 2000
+      }
+    ],
+    "ocr_extractions": 715
+  },
+  "resource_metrics": {
+    "attempts": 12,
+    "summed_attempt_seconds": 303.2886148969992,
+    "cpu_seconds": 139.263635,
+    "max_child_peak_rss_kib": 852368,
+    "scope": "All matching attempts, including failures; sums are not critical-path duration and maximum child RSS is not whole-system memory",
+    "cpu": 139.263635,
+    "peak_ram_mb": 832.390625
+  },
+  "jtbd": {
+    "validated_data": true,
+    "evaluation_complete": true,
+    "triage_complete": true,
+    "reviewer_visible": null,
+    "human_disposition": false
+  },
+  "scope": {
+    "data": "surviving_mart_rows_for_batch",
+    "eval_run_id": "eval_unified_after_20261201_01",
+    "evaluation_batch_link": "VERIFIED",
+    "historical_batch_completeness": "NOT_VERIFIED"
+  },
+  "evaluation": {
+    "sampled_documents": 3478,
+    "train_documents": 2432,
+    "validation_documents": 524,
+    "test_documents": 522,
+    "split_manifest_sha256": "4fb1b484347421edc0a79359025eee1e638be8251a81d99a70d80485c30b29ff",
+    "metric_scope": "detector_only",
+    "published_1181_document_policy_benchmark_comparable": false
+  },
+  "contract_reviews": {
+    "narrative": "SKIPPED_DETERMINISTIC_ONLY",
+    "preliminary": {
+      "prd": "FAIL",
+      "rfc": "FAIL"
+    },
+    "final": {
+      "prd": "FAIL",
+      "rfc": "CONDITIONAL"
+    }
+  },
+  "comparison": {
+    "before": "benchmarks/before_refactor_observations.json",
+    "speedup_claim": "NOT_VERIFIED",
+    "reasons": [
+      "Before run resumed and reused OCR; after run includes preparation, ingestion and OCR.",
+      "Before evaluated global mart sample; after evaluates batch-scoped sample with frozen membership.",
+      "Before effective code changed during execution; after stage build fingerprints are identical.",
+      "Both rebuild shared historical warehouse tables; warehouse population and cache state are not controlled.",
+      "Neither run completes human disposition; neither reproduces the original checkpoint-policy benchmark."
+    ]
+  },
+  "limitations": [
+    "Recorded run uses old globally scoped summary output; scoped evidence above is authoritative. Summary corrected separately in d1829e1.",
+    "Warehouse/GPU resource telemetry and human-review duration remain NOT_VERIFIED.",
+    "Container-owned evidence receipt files are owner-readable; host cross-user reading needs an explicit permissions/sharing design. Permissions were not broadened.",
+    "This is process-stage profiling, not proof of artifact release approval."
+  ]
+}
