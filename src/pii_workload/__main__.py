@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["validate", "profile", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
     parser.add_argument("--split-manifest")
@@ -54,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--proposal", type=Path)
     parser.add_argument("--plan")
     parser.add_argument("--approve-plan")
+    parser.add_argument("--endpoint")
+    parser.add_argument("--model")
     args = parser.parse_args(argv)
     if args.command == "detectors":
         from pii_workload.data_plane.experiments import builtin_detectors
@@ -65,6 +67,17 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "propose":
+        from pii_workload.agent_plane.proposals import propose_local
+        if not all((args.dataset_release, args.split_manifest, args.endpoint, args.model)):
+            parser.error("propose requires dataset-release, split-manifest, endpoint and model")
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = propose_local(workspace, store, args.dataset_release, args.split_manifest,
+                               endpoint=args.endpoint, model=args.model)
+        print(json.dumps({"proposal_sha256": digest, "plan_sha256": store.get(digest)["plan_sha256"],
+                          "execution": "NOT_STARTED"}))
+        return 0
     if args.command == "execute":
         from pii_workload.agent_plane.execution import execute_plan
         if not args.plan or args.approve_plan != args.plan:

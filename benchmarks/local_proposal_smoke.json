@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "model": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+  "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+  "quantization": "Q4_K_M",
+  "runtime_fingerprint": "b1-adfffbe",
+  "input": "Synthetic 100-document fixture; only aggregate profile and allowed registry IDs sent",
+  "proposal_sha256": "38b810e03c05ae3d56c769942a6e28e0d3515f07b45e007378014cca8fa41aff",
+  "plan_sha256": "340558f771f0a3e8b7b3cf4bd4d2e2ccc6e40a8e885e9b9ca780a9b417ca92db",
+  "experiments": 4,
+  "validation_documents": 17,
+  "bootstrap_per_experiment": 100,
+  "completion_tokens": 761,
+  "prompt_tokens": 227,
+  "deterministic_admission": "PASS",
+  "execution": "NOT_STARTED",
+  "limitations": "Proposal-path smoke only; not evidence of optimal experiment selection, model quality, release approval or original checkpoint benchmark reproduction"
+}

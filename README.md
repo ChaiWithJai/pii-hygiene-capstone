@@ -86,8 +86,18 @@ The proposal has exactly `rationale` and `experiments`; each experiment has
 are accepted, with at most eight distinct detector/policy pairs and 10,000 validation
 documents. Source profile measurements are recomputed and split membership is
 verified. The plan remains `AWAITING_OPERATOR_EXECUTION`; this command does not
-execute model-supplied code, experiments, or approvals. Automated proposal generation
-remains separate integration work.
+execute model-supplied code, experiments, or approvals.
+
+`pii-data-agent propose --workspace workspace.json --dataset-release DATASET_HASH
+--split-manifest SPLIT_HASH --endpoint http://127.0.0.1:8192/v1/chat/completions
+--model LOCAL_MODEL_ID` requests a plan from a locally served model. Only aggregate
+missingness/annotation statistics and registry IDs are sent; raw corpus records,
+source paths and intended-use prose are excluded. Proxies and redirects are disabled,
+responses are size-limited, and truncated/tool-bearing/malformed proposals are rejected.
+Accepted output must pass the same deterministic plan admission checks. The returned
+proposal records the reported model identity (not an attested identity) and starts no
+execution. This local adapter does not provide an iterative research agent or model
+quality guarantee.
 
 To explicitly execute a reviewed plan locally, use `pii-data-agent execute
 --workspace workspace.json --plan PLAN_HASH --approve-plan PLAN_HASH`.

@@ -206,6 +206,37 @@ def test_exploratory_results_cannot_mix_with_test_or_form_release_candidate(expe
         prepare_candidate(workspace, store, simulations[0])
 
 
+@pytest.mark.parametrize("finish", ["stop", "length"])
+def test_local_proposal_is_metadata_only_and_validated(experiment, monkeypatch, finish):
+    from io import BytesIO
+
+    from pii_workload.agent_plane import proposals
+    _, workspace, store, dataset, split = experiment
+    proposal = {"rationale": "Compare masking cost", "experiments": [
+        {"detector": "regex", "policy": "mask_detected_spans", "bootstrap": 100}]}
+
+    class Client:
+        def open(self, request, timeout):
+            assert timeout == 60
+            assert b"user@example.com" not in request.data
+            assert b"source.jsonl" not in request.data
+            assert "tools" not in json.loads(request.data)
+            return BytesIO(json.dumps({"model": "local", "choices": [{"finish_reason": finish,
+                "message": {"content": json.dumps(proposal)}}]}).encode())
+
+    monkeypatch.setattr(proposals, "build_opener", lambda *args: Client())
+    kwargs = {"endpoint": "http://127.0.0.1:8192/v1/chat/completions", "model": "local"}
+    if finish == "length":
+        with pytest.raises(ValueError, match="incomplete"):
+            proposals.propose_local(workspace, store, dataset, split, **kwargs)
+    else:
+        result = store.get(proposals.propose_local(workspace, store, dataset, split, **kwargs))
+        assert result["execution"] == "NOT_STARTED"
+        assert store.get(result["plan_sha256"])["scored_partition"] == "validation"
+    with pytest.raises(ValueError, match="loopback"):
+        proposals.propose_local(workspace, store, dataset, split, endpoint="http://example.com/v1/chat/completions", model="local")
+
+
 def test_two_detectors_use_identical_frozen_test_inputs(experiment):
     _, workspace, store, dataset, split = experiment
     reports = [store.get(evaluate_workspace(workspace, store, dataset, split, detector, detector, bootstrap=20))
