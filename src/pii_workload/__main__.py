@@ -40,7 +40,7 @@ def ingest(path: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["demo", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
+    parser.add_argument("command", choices=["demo", "prepare", "validate", "profile", "propose", "plan", "execute", "ingest", "split", "evaluate", "detectors", "policies", "simulate", "frontier", "recommend"])
     parser.add_argument("--directory", type=Path, help="New directory for the offline synthetic demo")
     parser.add_argument("--workspace", type=Path)
     parser.add_argument("--dataset-release")
@@ -74,6 +74,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.workspace:
         parser.error("--workspace is required")
+    if args.command == "prepare":
+        from pii_workload.agent_plane.preparation import prepare_corpus, render_preparation
+        workspace = Workspace.load(args.workspace)
+        store = ArtifactStore(scoped_path(workspace.root, ".pii/artifacts"))
+        digest = prepare_corpus(workspace, store)
+        print(render_preparation(store.get(digest)))
+        print(f"\nSaved preparation evidence: {store.path(digest)}")
+        return 0
     if args.command == "propose":
         from pii_workload.agent_plane.proposals import propose_local
         if not all((args.dataset_release, args.split_manifest, args.endpoint, args.model)):

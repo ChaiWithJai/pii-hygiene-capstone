@@ -41,8 +41,17 @@ to release a dataset. Running `demo` authorizes only this fixed synthetic worklo
 real-corpus experiments still require an explicitly confirmed plan.
 
 For your own corpus, use the explicit workspace flow below. A guided real-corpus
-initializer and preparation helper remain unfinished; do not treat the demo as
+initializer remains unfinished; do not treat the demo as
 automatic annotation or safe preprocessing of arbitrary data.
+
+For an existing workspace, `pii-data-agent prepare --workspace workspace.json`
+provides a readable preparation checklist and saves immutable, source-cited JSON
+evidence locally. This deterministic helper explains measured missingness, malformed
+records and annotation uncertainty without a model or network connection. It does
+not repair data, infer labels, change risk thresholds, fit preprocessing or execute
+experiments. Findings are advisory; a PASS means only that the specific measured
+condition was absent, not that the dataset is safe. Model-generated preparation
+suggestions and guided workspace creation are not implemented yet.
 
 ## Workspace evaluation
 

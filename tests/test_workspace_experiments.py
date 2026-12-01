@@ -112,6 +112,56 @@ def test_profile_cli(experiment, capsys):
     assert report["sources"][0]["known_label_occurrences"] == {"email": 100}
 
 
+def test_preparation_is_offline_cited_and_non_mutating(experiment, monkeypatch, capsys):
+    import socket
+
+    from pii_workload.agent_plane.preparation import prepare_corpus
+    path, workspace, store, _, _ = experiment
+    original = (path.parent / "source.jsonl").read_bytes()
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: pytest.fail("must be offline"))
+    digest = prepare_corpus(workspace, store)
+    assert prepare_corpus(workspace, store) == digest
+    report = store.get(digest)
+    profile = store.get(report["corpus_profile_sha256"])
+    for finding in report["findings"]:
+        ref, pointer = finding["evidence_ref"].split("#")
+        assert ref == report["corpus_profile_sha256"]
+        value = profile
+        for part in pointer.strip("/").split("/"):
+            value = value[int(part)] if isinstance(value, list) else value[part]
+        if finding["code"].startswith("MISSING_"):
+            assert finding["measured_value"] == {k: value.get(k, 0) for k in ("absent", "null", "blank")}
+        else:
+            assert finding["measured_value"] == value
+    assert report["execution"] == "NOT_STARTED"
+    assert report["release_approval"] == "NOT_VERIFIED"
+    assert "user@example.com" not in json.dumps(report)
+    assert main(["prepare", "--workspace", str(path)]) == 0
+    assert "Operator checklist" in capsys.readouterr().out
+    assert (path.parent / "source.jsonl").read_bytes() == original
+
+
+def test_preparation_preserves_unknown_annotations_and_warns(experiment):
+    from pii_workload.agent_plane.preparation import prepare_corpus
+    path, _, store, _, _ = experiment
+    source = b'bad json\n{}\n{"id":null,"text":" ","spans":[]}\n'
+    (path.parent / "source.jsonl").write_bytes(source)
+    manifest = json.loads(path.read_text())
+    manifest["sources"][0]["sha256"] = hashlib.sha256(source).hexdigest()
+    path.write_text(json.dumps(manifest))
+    workspace = Workspace.load(path)
+    report = store.get(prepare_corpus(workspace, store))
+    findings = {f["code"]: f for f in report["findings"]}
+    assert findings["MALFORMED_RECORDS"]["result"] == "WARNING"
+    assert findings["MISSING_TEXT"]["measured_value"] == {"absent": 1, "null": 0, "blank": 1}
+    assert findings["EMPTY_ANNOTATION_RECORDS"]["result"] == "WARNING"
+    assert findings["ANNOTATION_COMPLETENESS"]["result"] == "NOT_VERIFIED"
+    assert (path.parent / "source.jsonl").read_bytes() == source
+    (path.parent / "source.jsonl").write_text("changed")
+    with pytest.raises(ValueError, match="source changed"):
+        prepare_corpus(workspace, store)
+
+
 def test_experiment_plan_is_bounded_and_not_executed(experiment):
     from pii_workload.agent_plane.plans import prepare_plan
     from pii_workload.data_plane.profiling import profile_corpus
