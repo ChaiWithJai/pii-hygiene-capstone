@@ -27,7 +27,6 @@ COPY examples ./examples
 COPY agent ./agent
 COPY .opencode/agents ./.opencode/agents
 COPY prd.md rfc.md ./
-COPY observability ./observability
 COPY scripts ./scripts
 COPY dbt_pii_hygiene ./dbt_pii_hygiene
 
