@@ -25,6 +25,18 @@ artifacts have not been recovered, so exact reproduction remains NOT_VERIFIED.
 Do not change the held-out membership, annotation/scoring policy or reference
 numbers to make a replacement experiment appear equivalent.
 
+Inventory recovered artifacts before attempting reproduction:
+
+```bash
+python -m examples.post_training_privacy_filter.benchmark_preflight --artifact-root /tmp/opencode
+```
+
+Exit 2 means required artifacts are missing. Exit 0 means files exist, **not** that
+their identity or scores match the original run. Current hashes are recorded without
+loading checkpoints or inspecting raw prediction contents. The compatibility tests
+compare actual legacy/example report outputs using a synthetic scoring fixture;
+they do not verify the published benchmark.
+
 ## Governed workspace inputs
 
 Preview and freeze the exact training-input receipt without loading a model:
